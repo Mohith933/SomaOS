@@ -329,8 +329,27 @@ function openApp(windowId) {
     focusAppWindow(windowId);
     playSound('click');
     
-    activeRunningApps[windowId] = winEl.querySelector('.window-header span:nth-child(2)').innerText;
+    const titleSpan = winEl.querySelector('.window-header span:nth-child(2)');
+    activeRunningApps[windowId] = titleSpan ? titleSpan.innerText : windowId;
     renderTaskbarTrays();
+
+    if (windowId === 'app-notepad') {
+        if (typeof renderNotepadFilesList === 'function') renderNotepadFilesList();
+        if (typeof updateNotepadMetrics === 'function') updateNotepadMetrics();
+    } else if (windowId === 'app-pictures') {
+        if (typeof resetPhotoViewer === 'function') resetPhotoViewer();
+        else if (typeof renderSomaPhotosGallery === 'function') renderSomaPhotosGallery();
+    } else if (windowId === 'app-paint') {
+        setTimeout(() => { if (typeof initPaint === 'function') initPaint(); }, 60);
+    } else if (windowId === 'app-music') {
+        if (typeof renderMusicPlaylist === 'function') renderMusicPlaylist();
+    } else if (windowId === 'app-video') {
+        const recentsView = document.getElementById('soma-video-recents-view');
+        const playerView = document.getElementById('soma-video-player-view');
+        if (playerView) playerView.style.display = 'none';
+        if (recentsView) recentsView.style.display = 'block';
+        if (typeof renderSomaVideoRecents === 'function') renderSomaVideoRecents();
+    }
 }
 
 function closeApp(windowId) {
@@ -339,6 +358,25 @@ function closeApp(windowId) {
     playSound('click');
     winEl.classList.add('hidden');
     delete activeRunningApps[windowId];
+
+    if (windowId === 'app-video') {
+        const videoEl = document.getElementById('video-player-render-target');
+        if (videoEl) {
+            videoEl.pause();
+        }
+        if (typeof isVideoPlaying !== 'undefined') isVideoPlaying = false;
+        const playIcon = document.getElementById('video-play-icon');
+        if (playIcon) playIcon.className = 'fas fa-play';
+    } else if (windowId === 'app-music') {
+        if (typeof globalAudioPlayerElement !== 'undefined' && globalAudioPlayerElement) {
+            globalAudioPlayerElement.pause();
+        }
+        if (typeof isMusicPlaying !== 'undefined') isMusicPlaying = false;
+        const playBtn = document.getElementById('music-play-trigger');
+        const vinyl = document.getElementById('music-vinyl');
+        if (playBtn) playBtn.innerText = '▶';
+        if (vinyl) vinyl.classList.remove('vinyl-spin-animation');
+    }
     
     renderTaskbarTrays();
 }
@@ -356,10 +394,12 @@ function maximizeApp(windowId){
     if (!winEl) return;
     playSound('click');
     if (winEl.classList.contains('maximized')) {
-    winEl.classList.remove('maximized');
+        winEl.classList.remove('maximized');
+    } else {
+        winEl.classList.add('maximized');  
     }
-    else{
-       winEl.classList.add('maximized');  
+    if (windowId === 'app-paint') {
+        setTimeout(() => { if (typeof initPaint === 'function') initPaint(); }, 340);
     }
     renderTaskbarTrays();
 }
@@ -376,11 +416,20 @@ function restoreApp(windowId) {
 function restoreItem(index) {
     const bin = somaFileSystem['recycle-bin'];
     const item = bin.items.splice(index, 1)[0];
-    
-    // Logic: Restore to 'my-space/home'
-    somaFileSystem['my-space/home'].items.push(item);
+    if (!item) return;
+
+    const targetKey = (item.originalLocation && somaFileSystem[item.originalLocation])
+        ? item.originalLocation
+        : 'my-space';
+    delete item.originalLocation;
+
+    somaFileSystem[targetKey].items.push(item);
     commitFileSystem();
-    openWindow('recycle-bin'); // Refresh view
+
+    if (targetKey === 'desktop' && typeof renderDesktopUserFolders === 'function') {
+        renderDesktopUserFolders();
+    }
+    openWindow('recycle-bin');
 }
 
 function permanentDelete(index) {
@@ -420,21 +469,15 @@ let somaFileSystem = JSON.parse(localStorage.getItem('soma_vfs')) || {
     },
     'my-space/pictures': {
         title: 'Pictures',
-        items: [
-            { icon: '🖼️', name: 'Soma Nebula.jpg', type: 'image', content: 'https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?w=800', meta: 'JPEG Image Workspace File' }
-        ]
+        items: []
     },
     'my-space/music': {
         title: 'Music',
-        items: [
-            { icon: '🎵', name: 'Ambient Chill.mp3', type: 'audio', content: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3', meta: 'MPEG Layer-3 Audio Track' }
-        ]
+        items: []
     },
     'my-space/videos': {
         title: 'Videos',
-        items: [
-            { icon: '🎬', name: 'Cosmic Wormhole.mp4', type: 'video', content: 'https://vjs.zencdn.net/v/oceans.mp4', meta: 'MPEG-4 Digital Cinema Stream' }
-        ]
+        items: []
     },
     'computer': {
     title: 'Computer Disk Root',
@@ -477,6 +520,159 @@ function commitFileSystem() {
     localStorage.setItem('soma_vfs', JSON.stringify(somaFileSystem));
 }
 
+// ============================================================================
+// 🗄️ SOMA INDEXEDDB MEDIA ENGINE (PHOTOS, VIDEOS, AUDIO, WALLPAPERS)
+// ============================================================================
+const SOMA_IDB_NAME = 'SomaOS_MediaDB';
+const SOMA_IDB_VERSION = 1;
+const SOMA_IDB_STORE = 'media_files';
+let somaDbPromise = null;
+const somaObjectUrlCache = {};
+
+function openSomaMediaDB() {
+    if (somaDbPromise) return somaDbPromise;
+    somaDbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(SOMA_IDB_NAME, SOMA_IDB_VERSION);
+        req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(SOMA_IDB_STORE)) {
+                const store = db.createObjectStore(SOMA_IDB_STORE, { keyPath: 'id' });
+                store.createIndex('type', 'type', { unique: false });
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+    return somaDbPromise;
+}
+
+async function idbSaveMedia(record) {
+    const db = await openSomaMediaDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(SOMA_IDB_STORE, 'readwrite');
+        tx.objectStore(SOMA_IDB_STORE).put(record);
+        tx.oncomplete = () => resolve(record);
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+async function idbGetAllMedia() {
+    const db = await openSomaMediaDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(SOMA_IDB_STORE, 'readonly');
+        const req = tx.objectStore(SOMA_IDB_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function idbDeleteMedia(id) {
+    const db = await openSomaMediaDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(SOMA_IDB_STORE, 'readwrite');
+        tx.objectStore(SOMA_IDB_STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+function getMediaObjectUrl(record) {
+    if (somaObjectUrlCache[record.id]) return somaObjectUrlCache[record.id];
+    const url = URL.createObjectURL(record.blob);
+    somaObjectUrlCache[record.id] = url;
+    return url;
+}
+
+function cleanExternalDemoUrlsFromVfs() {
+    ['my-space/pictures', 'my-space/music', 'my-space/videos'].forEach(folderKey => {
+        if (!somaFileSystem[folderKey]?.items) return;
+        somaFileSystem[folderKey].items = somaFileSystem[folderKey].items.filter(item => {
+            if (typeof item.content === 'string' && /^https?:\/\//i.test(item.content)) return false;
+            if (typeof item.content === 'string' && item.content.startsWith('blob:')) return false;
+            return true;
+        });
+    });
+    commitFileSystem();
+}
+
+async function hydrateMediaFromIndexedDB() {
+    cleanExternalDemoUrlsFromVfs();
+    try {
+        const records = await idbGetAllMedia();
+        records.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        // Reset runtime audio list & VFS media folders before hydrating
+        musicTracksData.length = 0;
+
+        for (const rec of records) {
+            if (rec.type === 'wallpaper') {
+                const wpUrl = getMediaObjectUrl(rec);
+                const desktopEl = document.getElementById('desktop');
+                if (desktopEl && localStorage.getItem('soma-wallpaper-mode') === 'custom') {
+                    desktopEl.style.backgroundImage = `url("${wpUrl}")`;
+                }
+                continue;
+            }
+
+            const objUrl = getMediaObjectUrl(rec);
+            if (rec.type === 'image' && somaFileSystem['my-space/pictures']) {
+                if (!somaFileSystem['my-space/pictures'].items.some(i => i.idbId === rec.id)) {
+                    somaFileSystem['my-space/pictures'].items.push({
+                        idbId: rec.id,
+                        icon: rec.icon || '🖼️',
+                        name: rec.name,
+                        type: 'image',
+                        content: objUrl,
+                        meta: rec.meta || 'Saved Photo'
+                    });
+                }
+            } else if (rec.type === 'video' && somaFileSystem['my-space/videos']) {
+                if (!somaFileSystem['my-space/videos'].items.some(i => i.idbId === rec.id)) {
+                    somaFileSystem['my-space/videos'].items.push({
+                        idbId: rec.id,
+                        icon: '🎬',
+                        name: rec.name,
+                        type: 'video',
+                        content: objUrl,
+                        meta: rec.meta || 'Saved Video'
+                    });
+                }
+            } else if (rec.type === 'audio') {
+                musicTracksData.push({
+                    idbId: rec.id,
+                    title: rec.name,
+                    icon: rec.icon || '🎵',
+                    url: objUrl
+                });
+                if (somaFileSystem['my-space/music'] && !somaFileSystem['my-space/music'].items.some(i => i.idbId === rec.id)) {
+                    somaFileSystem['my-space/music'].items.push({
+                        idbId: rec.id,
+                        icon: rec.icon || '🎵',
+                        name: rec.name,
+                        type: 'audio',
+                        content: objUrl,
+                        meta: rec.meta || 'Saved Audio'
+                    });
+                }
+            }
+        }
+
+        if (typeof renderSomaPhotosGallery === 'function') renderSomaPhotosGallery();
+        if (typeof renderSomaVideoRecents === 'function') renderSomaVideoRecents();
+        if (typeof renderMusicPlaylist === 'function') renderMusicPlaylist();
+        if (typeof openWindow === 'function' && !document.getElementById('system-window')?.classList.contains('hidden')) {
+            openWindow(currentActiveDirectoryKey);
+        }
+    } catch (err) {
+        console.error('IndexedDB hydration error:', err);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    hydrateMediaFromIndexedDB();
+});
+
+
 
 /**
  * 🪟 REWRITTEN OPEN WINDOW CONTROLLER (WITH MULTI-MEDIA ROUTING SUPPORT)
@@ -489,6 +685,8 @@ function openWindow(spaceKey) {
     if (!windowEl) return;
     windowEl.classList.remove('hidden');
     windowEl.classList.remove('minimized-state');
+    windowEl.classList.remove('minimized');
+    focusAppWindow('system-window');
     
     const activeData = somaFileSystem[spaceKey];
     if (!activeData) return;
@@ -548,14 +746,13 @@ function openWindow(spaceKey) {
  * SMART FILE AND MEDIA TYPE ALLOCATOR
  */
 function guiCreateNewElement(type) {
-    const elementName = prompt(`Enter new ${type} name:`, `New ${type === 'folder' ? 'Folder' : 'Document'}`);
+    const elementName = prompt(`Enter new ${type} name:`, type === 'folder' ? 'New Folder' : 'New Note');
     if (!elementName || !elementName.trim()) return;
 
     const sanitizedName = elementName.trim();
 
     if (type === 'folder') {
         const targetPathKey = `${currentActiveDirectoryKey}/${sanitizedName.toLowerCase().replace(/\s+/g, '-')}`;
-        
         somaFileSystem[currentActiveDirectoryKey].items.push({
             icon: '📁',
             name: sanitizedName,
@@ -563,53 +760,23 @@ function guiCreateNewElement(type) {
             target: targetPathKey,
             meta: 'User Workspace Folder'
         });
-
         somaFileSystem[targetPathKey] = {
             title: sanitizedName,
             items: []
         };
-    } 
-    else {
-        // ✨ FIXED: Look for specific extension rules inside string bounds
-        let finalName = sanitizedName;
-        let fileType = 'file';
-        let iconMarker = '📝';
-        let metaLabel = 'Plain Text Document';
-        let contentPayload = `This text content was generated inside the new file named: ${sanitizedName}`;
-
-        if (sanitizedName.endsWith('.jpg') || sanitizedName.endsWith('.png') || sanitizedName.endsWith('.jpeg')) {
-            fileType = 'image';
-            iconMarker = '🖼️';
-            metaLabel = 'System Image Workspace File';
-            // Ask for an alternative web image target url or provide an epic space default stream path
-            const imgUrl = prompt("Enter Image URL link stream path:", "https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=800");
-            contentPayload = imgUrl ? imgUrl.trim() : "https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=800";
-        } 
-        else if (sanitizedName.endsWith('.mp3') || sanitizedName.endsWith('.wav')) {
-            fileType = 'audio';
-            iconMarker = '🎵';
-            metaLabel = 'MPEG Layer-3 Audio Track';
-            const audioUrl = prompt("Enter Audio URL link track stream path:", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3");
-            contentPayload = audioUrl ? audioUrl.trim() : "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3";
-        } 
-        else if (sanitizedName.endsWith('.mp4')) {
-            fileType = 'video';
-            iconMarker = '🎬';
-            metaLabel = 'MPEG-4 Digital Cinema Stream';
-            const videoUrl = prompt("Enter Video URL link cinema stream path:", "https://vjs.zencdn.net/v/oceans.mp4");
-            contentPayload = videoUrl ? videoUrl.trim() : "https://vjs.zencdn.net/v/oceans.mp4";
-        } 
-        else {
-            if (!finalName.endsWith('.txt')) finalName = `${finalName}.txt`;
-        }
-
+    } else {
+        const finalName = sanitizedName.endsWith('.txt') ? sanitizedName : `${sanitizedName}.txt`;
         somaFileSystem[currentActiveDirectoryKey].items.push({
-            icon: iconMarker,
+            icon: '📝',
             name: finalName,
-            type: fileType,
-            content: contentPayload,
-            meta: metaLabel
+            type: 'file',
+            content: '',
+            meta: 'Plain Text Document'
         });
+        commitFileSystem();
+        openWindow(currentActiveDirectoryKey);
+        handleFileDoubleClick(finalName);
+        return;
     }
 
     commitFileSystem();
@@ -617,22 +784,131 @@ function guiCreateNewElement(type) {
 }
 
 
+
+
 // ==========================================
 // 📝 NOTEPAD CONTROLLERS WITH STORAGE CONFIRMATIONS
 // ==========================================
-function launchAppTextContent(fileName) {
-    activeNotepadFileRef = fileName; 
-    openApp('app-notepad');
-    
-    const notepadHeader = document.querySelector('#app-notepad .window-header span:nth-child(2)');
-    if (notepadHeader) notepadHeader.innerText = `Notepad - ${fileName}`;
+let activeNotepadFolderKey = 'my-space/documents';
 
-    const notepadTextBox = document.querySelector('#app-notepad textarea');
-    if (notepadTextBox) {
-        const activeItems = somaFileSystem[currentActiveDirectoryKey]?.items || [];
-        const currentFile = activeItems.find(i => i.name === fileName);
-        notepadTextBox.value = currentFile ? currentFile.content : '';
+function renderNotepadFilesList() {
+    const listEl = document.getElementById('notepad-files-list');
+    if (!listEl) return;
+
+    const docs = somaFileSystem['my-space/documents']?.items?.filter(i => i.type === 'file') || [];
+    if (docs.length === 0) {
+        listEl.innerHTML = `<div style="font-size:0.75rem;color:var(--text-muted);padding:10px 4px;text-align:center;">No saved notes yet</div>`;
+        return;
     }
+
+    listEl.innerHTML = docs.map(item => {
+        const isActive = activeNotepadFileRef === item.name;
+        const safeName = encodeURIComponent(item.name);
+        return `
+            <div class="notepad-file-item ${isActive ? 'active-note' : ''}" onclick="openNoteInNotepad(decodeURIComponent('${safeName}'), 'my-space/documents')">
+                <span class="notepad-file-name">📝 ${item.name}</span>
+                <button class="notepad-file-del" title="Delete" onclick="event.stopPropagation(); deleteNotepadFile(decodeURIComponent('${safeName}'))">✕</button>
+            </div>
+        `;
+    }).join('');
+}
+
+function openNoteInNotepad(fileName, folderKey = 'my-space/documents') {
+    activeNotepadFileRef = fileName;
+    activeNotepadFolderKey = folderKey;
+    openApp('app-notepad');
+
+    const titleInput = document.getElementById('notepad-title-input');
+    const textBox = document.getElementById('notepad-text-editor');
+    const headerTitle = document.getElementById('notepad-window-title');
+    const items = somaFileSystem[folderKey]?.items || [];
+    const fileObj = items.find(i => i.name === fileName);
+
+    if (titleInput) titleInput.value = fileName.replace(/\.txt$/i, '');
+    if (textBox) textBox.value = fileObj ? (fileObj.content || '') : '';
+    if (headerTitle) headerTitle.innerText = `Notepad · ${fileName}`;
+
+    renderNotepadFilesList();
+    updateNotepadMetrics();
+}
+
+function createNewNotepadNote() {
+    activeNotepadFileRef = null;
+    activeNotepadFolderKey = 'my-space/documents';
+    const titleInput = document.getElementById('notepad-title-input');
+    const textBox = document.getElementById('notepad-text-editor');
+    const headerTitle = document.getElementById('notepad-window-title');
+
+    if (titleInput) {
+        titleInput.value = '';
+        titleInput.focus();
+    }
+    if (textBox) textBox.value = '';
+    if (headerTitle) headerTitle.innerText = 'Notepad';
+
+    renderNotepadFilesList();
+    updateNotepadMetrics();
+    if (typeof playSound === 'function') playSound('click');
+}
+
+function saveCurrentNotepadFile() {
+    const titleInput = document.getElementById('notepad-title-input');
+    const textBox = document.getElementById('notepad-text-editor');
+    if (!textBox) return;
+
+    let rawTitle = titleInput ? titleInput.value.trim() : '';
+    if (!rawTitle) rawTitle = `Note_${Date.now().toString().slice(-4)}`;
+    const fileName = rawTitle.endsWith('.txt') ? rawTitle : `${rawTitle}.txt`;
+    const content = textBox.value;
+
+    const targetFolder = somaFileSystem[activeNotepadFolderKey] || somaFileSystem['my-space/documents'];
+    const existing = targetFolder.items.find(i => i.name === activeNotepadFileRef) || targetFolder.items.find(i => i.name === fileName);
+
+    if (existing) {
+        existing.name = fileName;
+        existing.content = content;
+    } else {
+        targetFolder.items.unshift({
+            icon: '📝',
+            name: fileName,
+            type: 'file',
+            content: content,
+            meta: 'Plain Text'
+        });
+    }
+
+    activeNotepadFileRef = fileName;
+    const headerTitle = document.getElementById('notepad-window-title');
+    if (headerTitle) headerTitle.innerText = `Notepad · ${fileName}`;
+
+    commitFileSystem();
+    renderNotepadFilesList();
+    updateNotepadMetrics();
+    const statusLabel = document.getElementById('notepad-file-status');
+    if (statusLabel) statusLabel.innerText = `Saved: ${fileName}`;
+    if (typeof openWindow === 'function' && !document.getElementById('system-window')?.classList.contains('hidden')) {
+        openWindow(currentActiveDirectoryKey);
+    }
+    if (typeof playSound === 'function') playSound('click');
+}
+
+function deleteNotepadFile(fileName) {
+    const docs = somaFileSystem['my-space/documents'];
+    if (!docs) return;
+    docs.items = docs.items.filter(i => i.name !== fileName);
+    commitFileSystem();
+    if (activeNotepadFileRef === fileName) {
+        createNewNotepadNote();
+    } else {
+        renderNotepadFilesList();
+    }
+    if (typeof openWindow === 'function' && !document.getElementById('system-window')?.classList.contains('hidden')) {
+        openWindow(currentActiveDirectoryKey);
+    }
+}
+
+function launchAppTextContent(fileName) {
+    openNoteInNotepad(fileName, currentActiveDirectoryKey);
 }
 
 function updateNotepadMetrics() {
@@ -647,7 +923,7 @@ function updateNotepadMetrics() {
     }
 
     if (statusLabel) {
-        statusLabel.innerText = activeNotepadFileRef ? `File: ${activeNotepadFileRef}` : 'Unsaved Draft';
+        statusLabel.innerText = activeNotepadFileRef ? `File: ${activeNotepadFileRef}` : 'New Note';
     }
 }
 
@@ -669,89 +945,25 @@ function handleFileDoubleClick(fileName) {
 
     switch (targetFile.type) {
         case 'file':
-            activeNotepadFileRef = fileName;
-            openApp('app-notepad');
-            const notepadHeader = document.querySelector('#app-notepad .window-header .header-title');
-            if (notepadHeader) notepadHeader.innerHTML = `Notepad - ${fileName}`;
-            const notepadTextBox = document.querySelector('#app-notepad textarea');
-            if (notepadTextBox) notepadTextBox.value = targetFile.content || '';
+            openNoteInNotepad(fileName, currentActiveDirectoryKey);
             break;
 
-      case 'image':
-    // 1. Initialize and bring the Photos application into the foreground workspace
-    openApp('app-pictures');
-    
-    // 2. Dynamically update the window header title based on the opened file name
-    const picHeader = document.querySelector('#app-pictures .window-header #window-title') || 
-                      document.querySelector('#app-pictures .window-header .header-title');
-    if (picHeader) {
-        picHeader.innerText = `Photos - ${fileName}`; // Shows: Photos - sunset.png
-    }
-    
-    // 3. Select workspace view nodes
-    const picViewerDisplay = document.getElementById('pic-viewer-render-target');
-    const photoGalleryGrid = document.getElementById('photo-gallery-grid');
-    const photoToolbarMatrix = document.getElementById('photo-toolbar-matrix');
-    
-    if (picViewerDisplay) {
-        // Reset transformation tracking parameters
-        photoScaleFactor = 1.0;
-        photoRotationDegrees = 0;
-        picViewerDisplay.style.transform = "scale(1) rotate(0deg)";
-        
-        // Hide the default Recent Photos Grid
-        if (photoGalleryGrid) {
-            photoGalleryGrid.style.display = 'none';
-        }
-        
-        // Load the file content
-        picViewerDisplay.src = targetFile.content;
-        picViewerDisplay.style.display = 'block';
-        
-        // Slide up the dynamic editor controls bar
-        if (photoToolbarMatrix) {
-            photoToolbarMatrix.style.display = 'flex';
-        }
-    }
-    
-    break;
+        case 'image':
+            openApp('app-pictures');
+            loadSelectedPhotoAsset(targetFile.content, fileName);
+            break;
 
         case 'audio':
             openApp('app-music');
-            const audioHeader = document.querySelector('#app-music .window-header .header-title');
-            if (audioHeader) audioHeader.innerHTML = `Music Player - ${fileName}`;
-            
-            const trackLabel = document.getElementById('audio-track-title');
-            if (trackLabel) trackLabel.textContent = fileName;
-            
-            const audioPlayer = document.getElementById('audio-player-render-target');
-            if (audioPlayer) {
-                audioPlayer.src = targetFile.content;
-                audioPlayer.play().catch(e => console.log("Playback error:", e));
+            if (typeof playCustomAudioFile === 'function') {
+                playCustomAudioFile(fileName, targetFile.content);
             }
-            break; // Fixed: Closed audio case here
+            break;
 
-        case 'video': // Fixed: Now it's a top-level case
+        case 'video':
             openApp('app-video');
-            const videoHeader = document.querySelector('#app-video .window-header .header-title');
-            if (videoHeader) videoHeader.innerHTML = `Soma Cinema - ${fileName}`;
-            
-            const targetVideoNode = document.getElementById('video-player-render-target');
-            const targetStatusMsg = document.getElementById('video-status-msg');
-            
-            if (targetVideoNode) {
-                targetVideoNode.src = targetFile.content;
-                targetVideoNode.style.display = 'block';
-                if (targetStatusMsg) targetStatusMsg.style.display = 'none';
-                
-                if (typeof attachVideoProgressTracker === 'function') {
-                    attachVideoProgressTracker(targetVideoNode);
-                }
-                
-                // Logic: If already playing, stop first, then play new file
-                targetVideoNode.play().catch(e => console.log("Video playback error:", e));
-            }
-            break; // Fixed: Closed video case
+            playSomaRecentVideo(encodeURIComponent(targetFile.content), encodeURIComponent(fileName));
+            break;
             
         default:
             console.log("Unknown file type:", targetFile.type);
@@ -767,15 +979,13 @@ function closeNotepadWithSaveCheck() {
     const updatedContent = notepadTextBox ? notepadTextBox.value : '';
 
     if (activeNotepadFileRef) {
-        const activeItems = somaFileSystem[currentActiveDirectoryKey]?.items || [];
+        const activeItems = somaFileSystem[activeNotepadFolderKey]?.items || [];
         const currentFile = activeItems.find(i => i.name === activeNotepadFileRef);
 
         if (currentFile && currentFile.content !== updatedContent) {
-            const saveConfirm = confirm(somaAlert(`Do you want to save changes to "${activeNotepadFileRef}" before closing?`));
+            const saveConfirm = confirm(`Save changes to "${activeNotepadFileRef}" before closing?`);
             if (saveConfirm) {
-                currentFile.content = updatedContent;
-                commitFileSystem();
-                openWindow(currentActiveDirectoryKey);
+                saveCurrentNotepadFile();
             }
         }
     }
@@ -864,7 +1074,6 @@ function renderTaskbarTrays() {
         'app-soma-store' : '🛍️',
         'app-voice':'🎙️',
         'app-browser':'🌐',
-        'app-vr':'🥽'
     };
     
     Object.keys(activeRunningApps).forEach(id => {
@@ -1119,6 +1328,7 @@ else if (cmd === 'delete' || cmd === 'rm') {
         } else {
             const binKey = 'recycle-bin';
             if (somaFileSystem[binKey]) {
+                removedItem.originalLocation = currentActiveDirectoryKey;
                 somaFileSystem[binKey].items.push(removedItem);
                 res = `\n🗑️ RECYCLE BIN: Relocated '${nameParam}' to Recycle Bin.`;
             }
@@ -1417,80 +1627,225 @@ function toggleTheme() {
     }
 }
 // ==========================================
-// 🎵 AUDIO PLAYER BUSINESS LOGIC 
+// 🎵 AUDIO STUDIO ENGINE (INDEXEDDB + RECORDER)
 // ==========================================
-let musicTracksData = [
-    { title: "Ambient Chill", icon: "🌙", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3" },
-    { title: "Lo-Fi Chill Focus Beats", icon: "🌌", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
-    { title: "Neo-Soma Vapor Pipeline", icon: "🎆", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" },
-    { title: "Hridaya Heartbeat Core Ambient", icon: "✨", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" },
-    
-];
+let musicTracksData = [];
 let currentMusicIndex = 0;
 let isMusicPlaying = false;
+const globalAudioPlayerElement = new Audio();
+globalAudioPlayerElement.volume = 0.9;
 
-// Create a single real hidden audio element engine dynamically in memory
-const globalAudioPlayerElement = new Audio();;
-let musicTickerInterval = null;
-let musicPercentComplete = 35;
+let audioMediaRecorder = null;
+let audioRecChunks = [];
+let audioRecInterval = null;
+let audioRecSeconds = 0;
+
+function setMusicVolume(val) {
+    globalAudioPlayerElement.volume = parseFloat(val);
+}
 
 function toggleMusicPlayback() {
     const playBtn = document.getElementById('music-play-trigger');
     const vinyl = document.getElementById('music-vinyl');
-    
-    // Safety check to ensure a source file link is loaded into the engine
-    if (!globalAudioPlayerElement.src) {
+    const eq = document.getElementById('audio-eq-bars');
+
+    if (musicTracksData.length === 0) {
+        somaAlert('No Recordings Yet', 'Press Record to capture your first audio clip.', '🎙️');
+        return;
+    }
+
+    if (!globalAudioPlayerElement.src && musicTracksData[currentMusicIndex]) {
         globalAudioPlayerElement.src = musicTracksData[currentMusicIndex].url;
-        document.getElementById('music-track-name').innerText = musicTracksData[currentMusicIndex].title;
-        document.getElementById('music-vinyl').innerText = musicTracksData[currentMusicIndex].icon;
+        const nameEl = document.getElementById('music-track-name');
+        const subEl = document.getElementById('music-track-subtitle');
+        if (nameEl) nameEl.innerText = musicTracksData[currentMusicIndex].title;
+        if (subEl) subEl.innerText = 'Stored in IndexedDB';
+        if (vinyl) vinyl.innerText = musicTracksData[currentMusicIndex].icon;
     }
 
     if (!isMusicPlaying) {
-        // Start real sound streaming playback
         globalAudioPlayerElement.play()
             .then(() => {
                 isMusicPlaying = true;
                 if (playBtn) playBtn.innerText = "⏸";
                 if (vinyl) vinyl.classList.add('vinyl-spin-animation');
+                if (eq) eq.classList.add('playing');
+                renderMusicPlaylist();
                 startMusicTimelineTracker();
             })
-            .catch(error => console.log("Browser user audio blocker intercepted playback trigger:", error));
+            .catch(error => console.log("Audio playback warning:", error));
     } else {
-        // Pause real audio track streams safely
         globalAudioPlayerElement.pause();
         isMusicPlaying = false;
         if (playBtn) playBtn.innerText = "▶";
         if (vinyl) vinyl.classList.remove('vinyl-spin-animation');
+        if (eq) eq.classList.remove('playing');
+        renderMusicPlaylist();
     }
 }
 
-function changeMusicTrack(dir) {
-    // Locate these lines inside changeMusicTrack() and update them:
-// Add or replace these lines inside your changeMusicTrack function:
-const musicSlider = document.getElementById('music-progress-slider');
-const timeCurrent = document.getElementById('music-time-current');
-const timeDuration = document.getElementById('music-time-duration');
+async function toggleAudioRecording() {
+    const recBtn = document.getElementById('audio-record-btn');
+    const recTimer = document.getElementById('audio-rec-timer');
 
-if (musicSlider) musicSlider.value = 0;
-if (timeCurrent) timeCurrent.innerText = "00:00";
-if (timeDuration) timeDuration.innerText = "00:00";
+    if (audioMediaRecorder && audioMediaRecorder.state === 'recording') {
+        audioMediaRecorder.stop();
+        clearInterval(audioRecInterval);
+        if (recBtn) recBtn.innerText = '🎙️ Record';
+        if (recTimer) recTimer.style.display = 'none';
+        return;
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioRecChunks = [];
+        audioMediaRecorder = new MediaRecorder(stream);
+
+        audioMediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) audioRecChunks.push(e.data);
+        };
+
+        audioMediaRecorder.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            const blob = new Blob(audioRecChunks, { type: 'audio/webm' });
+            const fileName = `Voice_Memo_${Date.now().toString().slice(-5)}.webm`;
+            const rec = {
+                id: `aud_${Date.now()}`,
+                name: fileName,
+                type: 'audio',
+                icon: '🎙️',
+                meta: 'Recorded Audio',
+                blob,
+                createdAt: Date.now()
+            };
+            await idbSaveMedia(rec);
+            const url = getMediaObjectUrl(rec);
+            musicTracksData.unshift({ idbId: rec.id, title: fileName, icon: '🎙️', url });
+            if (somaFileSystem['my-space/music']) {
+                somaFileSystem['my-space/music'].items.unshift({
+                    idbId: rec.id,
+                    icon: '🎙️',
+                    name: fileName,
+                    type: 'audio',
+                    content: url,
+                    meta: 'Recorded Audio'
+                });
+                commitFileSystem();
+            }
+            selectMusicTrack(0);
+        };
+
+        audioMediaRecorder.start();
+        audioRecSeconds = 0;
+        if (recBtn) recBtn.innerText = '⏹ Stop';
+        if (recTimer) {
+            recTimer.style.display = 'inline';
+            recTimer.innerText = '● 00:00';
+        }
+        audioRecInterval = setInterval(() => {
+            audioRecSeconds++;
+            if (recTimer) recTimer.innerText = `● ${formatMusicTime(audioRecSeconds)}`;
+        }, 1000);
+    } catch (err) {
+        somaAlert('Microphone Unavailable', 'Please allow microphone access in your browser to record audio.', '🎙️');
+    }
+}
+
+async function deleteCurrentAudioTrack() {
+    if (!musicTracksData.length) return;
+    const track = musicTracksData[currentMusicIndex];
+    globalAudioPlayerElement.pause();
+    globalAudioPlayerElement.removeAttribute('src');
+    isMusicPlaying = false;
+    const eq = document.getElementById('audio-eq-bars');
+    const vinyl = document.getElementById('music-vinyl');
+    const playBtn = document.getElementById('music-play-trigger');
+    if (eq) eq.classList.remove('playing');
+    if (vinyl) vinyl.classList.remove('vinyl-spin-animation');
+    if (playBtn) playBtn.innerText = '▶';
+
+    if (track.idbId) await idbDeleteMedia(track.idbId);
+    musicTracksData.splice(currentMusicIndex, 1);
+    if (somaFileSystem['my-space/music']?.items) {
+        somaFileSystem['my-space/music'].items = somaFileSystem['my-space/music'].items.filter(
+            i => i.idbId !== track.idbId && i.name !== track.title
+        );
+        commitFileSystem();
+    }
+    currentMusicIndex = 0;
+    renderMusicPlaylist();
+}
+
+function changeMusicTrack(dir) {
+    const musicSlider = document.getElementById('music-progress-slider');
+    const timeCurrent = document.getElementById('music-time-current');
+    const timeDuration = document.getElementById('music-time-duration');
+
+    if (musicSlider) musicSlider.value = 0;
+    if (timeCurrent) timeCurrent.innerText = "00:00";
+    if (timeDuration) timeDuration.innerText = "00:00";
+
     currentMusicIndex += dir;
     if (currentMusicIndex >= musicTracksData.length) currentMusicIndex = 0;
     if (currentMusicIndex < 0) currentMusicIndex = musicTracksData.length - 1;
-    
-    // Load new stream details instantly
+
     globalAudioPlayerElement.src = musicTracksData[currentMusicIndex].url;
-    
-    document.getElementById('music-track-name').innerText = musicTracksData[currentMusicIndex].title;
-    document.getElementById('music-vinyl').innerText = musicTracksData[currentMusicIndex].icon;
-    
-    // Force active reset on view progress bars
-    document.getElementById('music-progress-fill').style.width = '0%';
-    
-    // Automatically trigger real playing pipeline if context is ready
-    isMusicPlaying = false; 
+
+    const trackNameEl = document.getElementById('music-track-name');
+    const vinylEl = document.getElementById('music-vinyl');
+    if (trackNameEl) trackNameEl.innerText = musicTracksData[currentMusicIndex].title;
+    if (vinylEl) vinylEl.innerText = musicTracksData[currentMusicIndex].icon;
+
+    isMusicPlaying = false;
+    renderMusicPlaylist();
     toggleMusicPlayback();
 }
+
+function renderMusicPlaylist() {
+    const listEl = document.getElementById('soma-music-playlist');
+    if (!listEl) return;
+
+    if (musicTracksData.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;padding:14px;font-size:0.78rem;color:var(--text-muted);">No audio clips yet. Press Record above to create one.</div>`;
+        const nameEl = document.getElementById('music-track-name');
+        const subEl = document.getElementById('music-track-subtitle');
+        if (nameEl) nameEl.innerText = 'No Audio Selected';
+        if (subEl) subEl.innerText = 'Add or record audio to play';
+        return;
+    }
+
+    listEl.innerHTML = musicTracksData.map((track, idx) => `
+        <div class="soma-music-track-row ${idx === currentMusicIndex ? 'active-track' : ''}" onclick="selectMusicTrack(${idx})">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${track.icon} ${track.title}</span>
+            <span style="font-size:0.7rem;opacity:0.8;">${idx === currentMusicIndex && isMusicPlaying ? 'Playing' : '▶'}</span>
+        </div>
+    `).join('');
+}
+
+function selectMusicTrack(idx) {
+    if (idx < 0 || idx >= musicTracksData.length) return;
+    currentMusicIndex = idx;
+    globalAudioPlayerElement.src = musicTracksData[idx].url;
+    const trackNameEl = document.getElementById('music-track-name');
+    const vinylEl = document.getElementById('music-vinyl');
+    if (trackNameEl) trackNameEl.innerText = musicTracksData[idx].title;
+    if (vinylEl) vinylEl.innerText = musicTracksData[idx].icon;
+    isMusicPlaying = false;
+    renderMusicPlaylist();
+    toggleMusicPlayback();
+}
+
+function playCustomAudioFile(title, srcUrl) {
+    const existingIdx = musicTracksData.findIndex(t => t.url === srcUrl || t.title === title);
+    if (existingIdx !== -1) {
+        selectMusicTrack(existingIdx);
+        return;
+    }
+    musicTracksData.unshift({ title: title, icon: '🎵', url: srcUrl });
+    selectMusicTrack(0);
+}
+
+
 /**
  * 📈 LIVE TIMELINE SYNC FOR THE MUSIC PROGRESS SLIDER & SPLIT TIMERS
  */
@@ -1551,46 +1906,144 @@ function launchMusicTrackFromExplorer(trackTitle) {
     }
     toggleMusicPlayback();
 }
-// ==========================================
-// 🎬 VIDEO PLAYER BUSINESS LOGIC (UPDATED STABLE STREAM LINKS)
-// ==========================================
-let isVideoPlaying = false;
-let sampleVideoTracks = [
-    { 
-        name: "Cosmic Matrix Wormhole.mp4", 
-        url: "https://vjs.zencdn.net/v/oceans.mp4" 
-    },
-    { 
-        name: "Soma Core Cyber Loop.mp4", 
-        url: "https://html5demos.com/assets/dizzy.mp4" 
+/* ===================================================
+   🎬 SOMA CINEMA RECENTS & ON-CLICK PLAYER
+   =================================================== */
+function getSomaVideoList() {
+    if (typeof somaFileSystem === 'undefined' || !somaFileSystem['my-space/videos']?.items) return [];
+    return somaFileSystem['my-space/videos'].items
+        .filter(i => i.type === 'video' && i.content)
+        .map(i => ({
+            idbId: i.idbId || null,
+            name: i.name,
+            sizeLabel: i.meta || 'Local Video',
+            url: i.content
+        }));
+}
+
+function renderSomaVideoRecents() {
+    const grid = document.getElementById('soma-video-recents-grid');
+    if (!grid) return;
+
+    const videos = getSomaVideoList();
+    if (videos.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:42px 20px;color:var(--text-muted);font-size:0.88rem;">🎬 No videos yet. Record one using <b>Camera</b> in Video mode!</div>`;
+        return;
     }
-];
-let currentVideoUrl = sampleVideoTracks[0].url;
+
+    grid.innerHTML = videos.map(v => {
+        const encUrl = encodeURIComponent(v.url);
+        const encName = encodeURIComponent(v.name);
+        return `
+            <div class="soma-video-card" onclick="playSomaRecentVideo('${encUrl}', '${encName}')">
+                <div class="soma-video-thumb">
+                    <video src="${v.url}#t=0.2" muted preload="metadata" playsinline></video>
+                    <div class="soma-video-play-circle">▶</div>
+                </div>
+                <div class="soma-video-card-name">${v.name}</div>
+                <div class="soma-video-card-meta">${v.sizeLabel}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+function playSomaRecentVideo(encodedUrl, encodedName) {
+    const url = decodeURIComponent(encodedUrl);
+    const name = decodeURIComponent(encodedName);
+
+    const recentsView = document.getElementById('soma-video-recents-view');
+    const playerView = document.getElementById('soma-video-player-view');
+    const videoEl = document.getElementById('video-player-render-target');
+    const titleEl = document.getElementById('soma-video-playing-name');
+    const headerEl = document.getElementById('video-header-title');
+    const playIcon = document.getElementById('video-play-icon');
+
+    if (recentsView) recentsView.style.display = 'none';
+    if (playerView) playerView.style.display = 'flex';
+    if (titleEl) titleEl.innerText = name;
+    if (headerEl) headerEl.innerText = `Soma Cinema · ${name}`;
+
+    if (videoEl) {
+        videoEl.src = url;
+        videoEl.style.display = 'block';
+        if (typeof attachVideoProgressTracker === 'function') {
+            attachVideoProgressTracker(videoEl);
+        }
+        videoEl.play().then(() => {
+            isVideoPlaying = true;
+            if (playIcon) playIcon.className = 'fas fa-pause';
+        }).catch(() => {
+            isVideoPlaying = false;
+            if (playIcon) playIcon.className = 'fas fa-play';
+        });
+    }
+    if (typeof playSound === 'function') playSound('click');
+}
+
+function backToVideoRecents() {
+    const recentsView = document.getElementById('soma-video-recents-view');
+    const playerView = document.getElementById('soma-video-player-view');
+    const videoEl = document.getElementById('video-player-render-target');
+    const headerEl = document.getElementById('video-header-title');
+    const playIcon = document.getElementById('video-play-icon');
+
+    if (videoEl) {
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        videoEl.load();
+        videoEl.style.display = 'none';
+    }
+    isVideoPlaying = false;
+    if (playIcon) playIcon.className = 'fas fa-play';
+    if (headerEl) headerEl.innerText = 'Soma Cinema';
+
+    if (playerView) playerView.style.display = 'none';
+    if (recentsView) recentsView.style.display = 'block';
+    renderSomaVideoRecents();
+    if (typeof playSound === 'function') playSound('click');
+}
+
+let isVideoPlaying = false;
+
+
+
+function toggleSomaVideoMute() {
+    const video = document.getElementById('video-player-render-target');
+    const icon = document.getElementById('video-mute-icon');
+    if (!video) return;
+    video.muted = !video.muted;
+    if (icon) icon.className = video.muted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    renderSomaVideoRecents();
+});
 
 function toggleVideoPlayback() {
     const videoEl = document.getElementById('video-player-render-target');
     const playIcon = document.getElementById('video-play-icon');
-    const screenMsg = document.getElementById('video-status-msg');
 
     if (!videoEl) return;
 
-    // Load initial source link if nothing is buffered yet
     if (!videoEl.src) {
-        videoEl.src = currentVideoUrl;
-        videoEl.style.display = 'block';
-        if (screenMsg) screenMsg.style.display = 'none';
-        attachVideoProgressTracker(videoEl);
+        const list = getSomaVideoList();
+        if (list.length > 0) {
+            videoEl.src = list[0].url;
+            videoEl.style.display = 'block';
+            attachVideoProgressTracker(videoEl);
+        } else {
+            return;
+        }
     }
 
-    if (!isVideoPlaying) {
+    if (videoEl.paused) {
         videoEl.play()
             .then(() => {
                 isVideoPlaying = true;
                 if (playIcon) playIcon.className = "fas fa-pause";
-                if (screenMsg) screenMsg.style.display = 'none';
                 videoEl.style.display = 'block';
             })
-            .catch(err => console.log("Video block stream warning context intercept:", err));
+            .catch(err => console.log("Video playback warning:", err));
     } else {
         videoEl.pause();
         isVideoPlaying = false;
@@ -1599,27 +2052,21 @@ function toggleVideoPlayback() {
 }
 
 function resetVideoPlayer() {
-    // Add these two execution steps inside your existing resetVideoPlayer() block:
-// Ensure these lines clear out the video clock elements inside resetVideoPlayer():
-const slider = document.getElementById('video-progress-slider');
-const timeCurrent = document.getElementById('video-time-current');
-const timeDuration = document.getElementById('video-time-duration');
-if (slider) slider.value = 0;
-if (timeCurrent) timeCurrent.innerText = "00:00";
-if (timeDuration) timeDuration.innerText = "00:00";
+    const slider = document.getElementById('video-progress-slider');
+    const timeCurrent = document.getElementById('video-time-current');
+    const timeDuration = document.getElementById('video-time-duration');
+    if (slider) slider.value = 0;
+    if (timeCurrent) timeCurrent.innerText = "00:00";
+
     const videoEl = document.getElementById('video-player-render-target');
     if (!videoEl) return;
- 
+
     videoEl.pause();
     videoEl.currentTime = 0;
     isVideoPlaying = false;
-    const screenMsg = document.getElementById('video-status-msg');
-    screenMsg.style.display = 'block';
-    if (document.getElementById('video-play-icon')) document.getElementById('video-play-icon').className = "fas fa-play";
-    if (document.getElementById('video-play-text')) document.getElementById('video-play-text').innerText = "Play";
-    
-    videoEl.style.display = 'none';
-    
+    if (timeDuration && videoEl.duration) timeDuration.innerText = formatTimeSeconds(videoEl.duration);
+    const playIcon = document.getElementById('video-play-icon');
+    if (playIcon) playIcon.className = "fas fa-play";
 }
 
 /**
@@ -1916,31 +2363,12 @@ function loadSavedSettings() {
     // Restore Saved Wallpaper
     const savedBg = localStorage.getItem('soma-wallpaper');
     if (savedBg) {
-        const desktopEl = document.getElementById('desktop');
-        if (desktopEl) desktopEl.style.background = savedBg;
+        applyWallpaperToScreens(savedBg);
     }
 
-    // Restore Wi-Fi State
-    const savedWifi = localStorage.getItem('soma-hardware-wifi');
-    const wifiCheckbox = document.getElementById('settings-wifi-toggle');
-    if (savedWifi === 'false') {
-        if (wifiCheckbox) wifiCheckbox.checked = false;
-        applyWifiDOMState(false);
-    } else {
-        if (wifiCheckbox) wifiCheckbox.checked = true;
-        applyWifiDOMState(true);
-    }
-
-    // Restore Battery State
-    const savedBattery = localStorage.getItem('soma-hardware-battery');
-    const batteryCheckbox = document.getElementById('settings-battery-toggle');
-    if (savedBattery === 'true') {
-        if (batteryCheckbox) batteryCheckbox.checked = true;
-        applyBatteryDOMState(true);
-    } else {
-        if (batteryCheckbox) batteryCheckbox.checked = false;
-        applyBatteryDOMState(false);
-    }
+    // Live Wi-Fi & Battery are driven by browser hardware APIs
+    if (typeof initRealWifiMonitor === 'function') initRealWifiMonitor();
+    if (typeof initRealBatteryMonitor === 'function') initRealBatteryMonitor();
 }
 
 // Automatically schedule setting hydration
@@ -1966,13 +2394,38 @@ function switchSettingsTab(tabName, element) {
 }
 
 
-// 3. WALLPAPER SELECTION DRIVER (With persistence layer)
-function changeWallpaper(cssBackgroundValue) {
+// 3. HIGH-RES WALLPAPER SELECTION DRIVER (With IndexedDB custom wallpaper)
+const SOMA_HD_WALLPAPERS = {
+    'hd-aurora': 'radial-gradient(at 15% 20%, #00cec9 0px, transparent 55%), radial-gradient(at 85% 30%, #6c5ce7 0px, transparent 55%), radial-gradient(at 50% 90%, #0984e3 0px, transparent 60%), #0b1021',
+    'hd-nebula': 'radial-gradient(at 20% 25%, #fd79a8 0px, transparent 55%), radial-gradient(at 80% 70%, #6c5ce7 0px, transparent 55%), radial-gradient(at 50% 50%, #2d1b69 0px, transparent 70%), #090617',
+    'hd-kyoto': 'radial-gradient(at 20% 20%, #ffdde1 0px, transparent 60%), radial-gradient(at 85% 25%, #ffb3c6 0px, transparent 55%), radial-gradient(at 45% 85%, #a1c4fd 0px, transparent 65%), #fff0f5',
+    'hd-ocean': 'radial-gradient(at 15% 80%, #00b894 0px, transparent 55%), radial-gradient(at 80% 20%, #0984e3 0px, transparent 55%), linear-gradient(135deg, #0f2027, #203a43, #2c5364)',
+    'hd-sunset': 'radial-gradient(at 25% 25%, #ff9a9e 0px, transparent 55%), radial-gradient(at 80% 75%, #fad0c4 0px, transparent 55%), linear-gradient(135deg, #ff758c 0%, #ff7eb3 100%)',
+    'hd-obsidian': 'radial-gradient(at 75% 20%, rgba(162, 155, 254, 0.28) 0px, transparent 50%), radial-gradient(at 20% 80%, rgba(0, 206, 201, 0.22) 0px, transparent 50%), linear-gradient(135deg, #111827 0%, #030712 100%)'
+};
+
+function applyWallpaperToScreens(cssBackgroundValue) {
     const desktopEl = document.getElementById('desktop');
-    if (desktopEl) {
-        desktopEl.style.background = cssBackgroundValue;
-        localStorage.setItem('soma-wallpaper', cssBackgroundValue);
-    }
+    const lockOverlay = document.getElementById('system-auth-layer');
+    [desktopEl, lockOverlay].forEach(el => {
+        if (!el) return;
+        el.style.backgroundImage = '';
+        el.style.background = cssBackgroundValue;
+    });
+}
+
+function changeWallpaper(cssBackgroundValue) {
+    applyWallpaperToScreens(cssBackgroundValue);
+    localStorage.setItem('soma-wallpaper', cssBackgroundValue);
+    localStorage.setItem('soma-wallpaper-mode', 'preset');
+}
+
+function selectPresetWallpaper(presetKey, cardEl) {
+    const bg = SOMA_HD_WALLPAPERS[presetKey];
+    if (!bg) return;
+    changeWallpaper(bg);
+    document.querySelectorAll('.wp-card').forEach(c => c.classList.remove('active-wp'));
+    if (cardEl) cardEl.classList.add('active-wp');
 }
 
 function switchSettingsTab(tabName, element) {
@@ -1999,62 +2452,102 @@ function switchSettingsTab(tabName, element) {
 }
 
 
-// 4. HARDWARE STATE DRIVERS (Decoupled logic for storage loops)
-function toggleHardwareState(type) {
-    if (type === 'wifi') {
-        const isConnected = document.getElementById('settings-wifi-toggle').checked;
-        localStorage.setItem('soma-hardware-wifi', isConnected);
-        applyWifiDOMState(isConnected);
-    } else if (type === 'battery') {
-        const isSavingMode = document.getElementById('settings-battery-toggle').checked;
-        localStorage.setItem('soma-hardware-battery', isSavingMode);
-        applyBatteryDOMState(isSavingMode);
+// 4. REAL HARDWARE STATUS MONITORS (Live Battery & Live Network)
+function initRealWifiMonitor() {
+    function updateWifiUI() {
+        const taskbarWifi = document.getElementById('sys-wifi');
+        const lockWifi = document.getElementById('lock-wifi-icon');
+        const online = navigator.onLine;
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+
+        let details = online ? 'Online' : 'Offline';
+        if (online && conn) {
+            const parts = [];
+            if (conn.type && conn.type !== 'unknown') parts.push(conn.type.toUpperCase());
+            if (conn.effectiveType) parts.push(conn.effectiveType.toUpperCase());
+            if (typeof conn.downlink === 'number' && conn.downlink > 0) parts.push(`${conn.downlink} Mbps`);
+            if (parts.length) details = `Connected (${parts.join(' • ')})`;
+        }
+
+        const applyEl = (el) => {
+            if (!el) return;
+            el.className = 'fas fa-wifi';
+            el.title = details;
+            if (online) {
+                el.style.color = '';
+                el.style.opacity = '1';
+            } else {
+                el.style.color = '#ff7675';
+                el.style.opacity = '0.55';
+            }
+        };
+
+        applyEl(taskbarWifi);
+        applyEl(lockWifi);
+    }
+
+    updateWifiUI();
+    window.addEventListener('online', updateWifiUI);
+    window.addEventListener('offline', updateWifiUI);
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && typeof conn.addEventListener === 'function') {
+        conn.addEventListener('change', updateWifiUI);
     }
 }
 
-// Independent DOM sync for Wi-Fi
-function applyWifiDOMState(isConnected) {
-    const taskbarWifi = document.getElementById('sys-wifi');
-    const lockWifi = document.getElementById('lock-wifi-icon');
-    
-    if (!taskbarWifi) return; // Prevent breaking if elements aren't rendered yet
-    
-    if (isConnected) {
-        taskbarWifi.className = "fas fa-wifi";
-        taskbarWifi.title = "Wi-Fi: Connected";
-        if (lockWifi) lockWifi.className = "fas fa-wifi";
-    } else {
-        taskbarWifi.className = "fas fa-wifi-slash";
-        taskbarWifi.title = "Wi-Fi: Disconnected";
-        if (lockWifi) lockWifi.className = "fas fa-wifi-slash";
-    }
-}
-
-// Independent DOM sync for Battery
-function applyBatteryDOMState(isSavingMode) {
+function initRealBatteryMonitor() {
     const taskbarBattery = document.getElementById('sys-battery');
+    const taskbarPct = document.getElementById('sys-battery-pct');
     const lockBattery = document.getElementById('lock-battery-icon');
-    
-    if (!taskbarBattery) return;
-    
-    if (isSavingMode) {
-        taskbarBattery.className = "fas fa-battery-quarter";
-        taskbarBattery.style.color = "#ff7675"; 
-        taskbarBattery.title = "Battery: 20% (Eco-Saving Mode)";
-        if (lockBattery) {
-            lockBattery.className = "fas fa-battery-quarter";
-            lockBattery.style.color = "#ff7675";
-        }
+    const lockPct = document.getElementById('lock-battery-pct');
+
+    function renderBattery(levelPct, charging, supported) {
+        let iconClass = 'fas fa-battery-three-quarters';
+        if (levelPct >= 85) iconClass = 'fas fa-battery-full';
+        else if (levelPct >= 60) iconClass = 'fas fa-battery-three-quarters';
+        else if (levelPct >= 35) iconClass = 'fas fa-battery-half';
+        else if (levelPct >= 15) iconClass = 'fas fa-battery-quarter';
+        else iconClass = 'fas fa-battery-empty';
+
+        const color = !supported ? '' : (charging ? '#00b894' : (levelPct <= 20 ? '#ff7675' : ''));
+        const label = !supported ? 'N/A' : `${levelPct}%${charging ? ' ⚡' : ''}`;
+        const title = !supported
+            ? 'Battery status unavailable in this browser'
+            : `Battery: ${levelPct}% (${charging ? 'Charging' : 'On Battery'})`;
+
+        [taskbarBattery, lockBattery].forEach(el => {
+            if (!el) return;
+            el.className = iconClass;
+            el.style.color = color;
+            el.title = title;
+        });
+        [taskbarPct, lockPct].forEach(el => {
+            if (!el) return;
+            el.innerText = label;
+            el.style.color = color;
+        });
+    }
+
+    if (typeof navigator.getBattery === 'function') {
+        navigator.getBattery().then(battery => {
+            const update = () => {
+                renderBattery(Math.round(battery.level * 100), battery.charging, true);
+            };
+            update();
+            battery.addEventListener('levelchange', update);
+            battery.addEventListener('chargingchange', update);
+        }).catch(() => {
+            renderBattery(0, false, false);
+        });
     } else {
-        taskbarBattery.className = "fas fa-battery-three-quarters";
-        taskbarBattery.style.color = "";
-        taskbarBattery.title = "Battery: 85% Remaining";
-        if (lockBattery) {
-            lockBattery.className = "fas fa-battery-three-quarters";
-            lockBattery.style.color = "";
-        }
+        renderBattery(0, false, false);
     }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    initRealWifiMonitor();
+    initRealBatteryMonitor();
+});
 
 // Global memory state tracking variables
 let chosenSetupAvatar = "🌸";
@@ -2373,17 +2866,8 @@ function lockSystemAuth() {
     loginScreen.classList.add('screen-hidden');
     loginScreen.style.transform = '';
     
-    // Auto sync icon displays 
-    const sysWifi = document.getElementById('sys-wifi');
-    const sysBattery = document.getElementById('sys-battery');
-    const lockWifi = document.getElementById('lock-wifi-icon');
-    const lockBattery = document.getElementById('lock-battery-icon');
-    
-    if (sysWifi && lockWifi) lockWifi.className = sysWifi.className;
-    if (sysBattery && lockBattery) {
-        lockBattery.className = sysBattery.className;
-        lockBattery.style.color = sysBattery.style.color;
-    }
+    if (typeof initRealWifiMonitor === 'function') initRealWifiMonitor();
+    if (typeof initRealBatteryMonitor === 'function') initRealBatteryMonitor();
 }
 
 // 🔄 Smooth Refresh Function
@@ -2405,45 +2889,163 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-const desktop = document.getElementById('desktop');
-const itemActionsGroup = document.getElementById('menu-group-item-actions');
+// ============================================================================
+// 📑 SIMPLE RIGHT-CLICK CONTEXT MENU + DESKTOP FOLDERS
+// ============================================================================
+let ctxTargetEl = null;
 
-// Handle Right-Click
-desktop.addEventListener('contextmenu', (e) => {
+function renderDesktopUserFolders() {
+    const grid = document.querySelector('#desktop .icon-grid');
+    if (!grid) return;
+    grid.querySelectorAll('.desktop-user-folder').forEach(el => el.remove());
+
+    const desktopFolders = somaFileSystem['desktop']?.items || [];
+    desktopFolders.forEach((folder, idx) => {
+        const div = document.createElement('div');
+        div.className = 'desktop-icon desktop-user-folder';
+        div.setAttribute('data-name', folder.name);
+        div.setAttribute('data-desktop-idx', idx);
+        div.onclick = () => openWindow(folder.target);
+        div.innerHTML = `
+            <div class="icon-visual">📁</div>
+            <div class="icon-label">${folder.name}</div>
+        `;
+        grid.appendChild(div);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', renderDesktopUserFolders);
+
+document.addEventListener('contextmenu', (e) => {
+    const insideDesktopOrExplorer = e.target.closest('#desktop, #system-window');
+    const menu = document.getElementById('soma-context-menu');
+    if (!insideDesktopOrExplorer || !menu) return;
+
     e.preventDefault();
-
-    // 1. Remove previous active items selections highlights
     clearActiveContextSelections();
+    ctxTargetEl = e.target.closest('.desktop-icon, .file-card');
     targetedItemName = null;
     targetedItemIndex = null;
 
-    // 2. Identify if an item was right-clicked or empty wallpaper space
-    const targetElement = e.target.closest('.desktop-icon, .file-card');
+    const itemGroup = document.getElementById('ctx-item-group');
+    const deleteBtn = document.getElementById('ctx-delete-btn');
 
-    if (targetElement) {
-        // An item was targeted! Show Open/Delete options and highlight it
-        itemActionsGroup.classList.remove('hidden');
-        targetElement.classList.add('active-selected');
+    if (ctxTargetEl) {
+        ctxTargetEl.classList.add('active-selected');
+        if (itemGroup) itemGroup.classList.remove('hidden');
 
-        // 🎯 FIX: Read item attributes directly from the right-clicked element!
-        targetedItemName = targetElement.getAttribute('data-name') || targetElement.querySelector('.icon-label')?.innerText?.trim();
-        
-        // Convert index attribute to a number if it exists
-        const rawIndex = targetElement.getAttribute('data-index');
-        targetedItemIndex = rawIndex !== null ? parseInt(rawIndex, 10) : null;
-
-        // Fallback index search in active directory array if data-index is missing
-        if (targetedItemIndex === null && targetedItemName && typeof somaFileSystem !== 'undefined' && currentActiveDirectoryKey) {
-            const activeItems = somaFileSystem[currentActiveDirectoryKey]?.items || [];
-            targetedItemIndex = activeItems.findIndex(i => i.name === targetedItemName);
-            if (targetedItemIndex === -1) targetedItemIndex = null;
+        const isFileCard = ctxTargetEl.classList.contains('file-card');
+        const isUserDesktopFolder = ctxTargetEl.classList.contains('desktop-user-folder');
+        if (deleteBtn) {
+            deleteBtn.style.display = (isFileCard || isUserDesktopFolder) ? 'flex' : 'none';
         }
 
+        targetedItemName = ctxTargetEl.getAttribute('data-name') || ctxTargetEl.querySelector('.icon-label')?.innerText?.trim();
+        const rawIndex = ctxTargetEl.getAttribute('data-index');
+        targetedItemIndex = rawIndex !== null ? parseInt(rawIndex, 10) : null;
     } else {
-        // Empty desktop space targeted! Hide file actions
-        itemActionsGroup.classList.add('hidden');
+        if (itemGroup) itemGroup.classList.add('hidden');
+    }
+
+    menu.classList.remove('hidden');
+    const menuW = 210;
+    const menuH = ctxTargetEl ? 200 : 130;
+    const posX = Math.min(e.clientX, window.innerWidth - menuW - 12);
+    const posY = Math.min(e.clientY, window.innerHeight - menuH - 12);
+    menu.style.left = `${Math.max(8, posX)}px`;
+    menu.style.top = `${Math.max(8, posY)}px`;
+});
+
+document.addEventListener('click', (e) => {
+    const menu = document.getElementById('soma-context-menu');
+    if (menu && !menu.contains(e.target)) {
+        menu.classList.add('hidden');
+        clearActiveContextSelections();
     }
 });
+
+function hideSomaContextMenu() {
+    const menu = document.getElementById('soma-context-menu');
+    if (menu) menu.classList.add('hidden');
+    clearActiveContextSelections();
+}
+
+function ctxOpenSelected() {
+    if (ctxTargetEl) {
+        ctxTargetEl.click();
+    }
+    hideSomaContextMenu();
+}
+
+function ctxDeleteSelected() {
+    if (!ctxTargetEl) return hideSomaContextMenu();
+
+    if (ctxTargetEl.classList.contains('desktop-user-folder')) {
+        const idx = parseInt(ctxTargetEl.getAttribute('data-desktop-idx'), 10);
+        if (!isNaN(idx) && somaFileSystem['desktop']?.items) {
+            const removed = somaFileSystem['desktop'].items.splice(idx, 1)[0];
+            if (removed && somaFileSystem['recycle-bin']) {
+                removed.originalLocation = 'desktop';
+                somaFileSystem['recycle-bin'].items.push(removed);
+            }
+            commitFileSystem();
+            renderDesktopUserFolders();
+        }
+    } else if (ctxTargetEl.classList.contains('file-card') && targetedItemIndex !== null) {
+        const activeDir = somaFileSystem[currentActiveDirectoryKey];
+        if (activeDir?.items && activeDir.items[targetedItemIndex]) {
+            const removed = activeDir.items.splice(targetedItemIndex, 1)[0];
+            if (currentActiveDirectoryKey !== 'recycle-bin' && somaFileSystem['recycle-bin']) {
+                removed.originalLocation = currentActiveDirectoryKey;
+                somaFileSystem['recycle-bin'].items.push(removed);
+            }
+            commitFileSystem();
+            openWindow(currentActiveDirectoryKey);
+        }
+    }
+    hideSomaContextMenu();
+}
+
+function ctxRefresh() {
+    hideSomaContextMenu();
+    refreshDesktop();
+}
+
+function ctxNewFolder() {
+    const clickedInsideExplorer = ctxTargetEl ? ctxTargetEl.classList.contains('file-card') : false;
+    const winEl = document.getElementById('system-window');
+    const explorerOpen = winEl && !winEl.classList.contains('hidden') && !winEl.classList.contains('minimized');
+    hideSomaContextMenu();
+
+    if (clickedInsideExplorer || explorerOpen) {
+        guiCreateNewElement('folder');
+        return;
+    }
+
+    const folderName = prompt('New folder name:', 'New Folder');
+    if (!folderName || !folderName.trim()) return;
+    const cleanName = folderName.trim();
+    const targetKey = `desktop/${cleanName.toLowerCase().replace(/\s+/g, '-')}_${Date.now().toString().slice(-3)}`;
+
+    if (!somaFileSystem['desktop']) {
+        somaFileSystem['desktop'] = { title: 'Desktop', items: [] };
+    }
+    somaFileSystem['desktop'].items.push({
+        icon: '📁',
+        name: cleanName,
+        type: 'folder',
+        target: targetKey,
+        meta: 'Desktop Folder'
+    });
+    somaFileSystem[targetKey] = { title: cleanName, items: [] };
+    commitFileSystem();
+    renderDesktopUserFolders();
+}
+
+function ctxToggleTheme() {
+    hideSomaContextMenu();
+    toggleTheme();
+}
 
 function clearActiveContextSelections() {
     document.querySelectorAll('.active-selected').forEach(element => {
@@ -2499,7 +3101,7 @@ function initSomaCalendar() {
         }
 
         daysGrid.insertAdjacentHTML('beforeend', `
-            <div class="${specializedCssClasses}" onclick="somaAlert('Viewing operational index calendar ledger for date record: ${month+1}/${dayNum}/${year}')">
+            <div class="${specializedCssClasses}" onclick="somaAlert('Calendar', 'Selected date: ${month+1}/${dayNum}/${year}', '📅')">
                 ${dayNum}
             </div>
         `);
@@ -2514,138 +3116,187 @@ function shiftSomaMonth(directionModifier) {
     initSomaCalendar(); // Re-render target parameters
 }
 
-// ==========================================
-// 🖼️ PHOTOS VIEW CONTROL ENGINE BUSINESS LOGIC
-// ==========================================
-// Local memory tracking variables for scale and rotational transforms
+/* ===================================================
+   🖼️ SOMA PHOTOS (RECENTS + ALL PHOTOS)
+   =================================================== */
 let photoScaleFactor = 1.0;
 let photoRotationDegrees = 0;
 
-/**
- * 🖼️ Loads any clicked or input gallery image asset into focus and updates view layers
- */
-function loadSelectedPhotoAsset(imgUrlPath) {
+function getSomaPhotoList() {
+    if (typeof somaFileSystem === 'undefined' || !somaFileSystem['my-space/pictures']?.items) return [];
+    return somaFileSystem['my-space/pictures'].items
+        .filter(i => i.type === 'image' && i.content)
+        .map(i => ({ idbId: i.idbId || null, name: i.name, url: i.content }));
+}
+
+let currentViewedPhotoUrl = null;
+let currentViewedPhotoName = null;
+
+function renderSomaPhotosGallery() {
+    const recentsRow = document.getElementById('soma-recents-row');
+    const allRow = document.getElementById('soma-all-photos-row');
+    const allHeading = document.getElementById('soma-all-photos-heading');
+    if (!recentsRow || !allRow) return;
+
+    const photos = getSomaPhotoList();
+    if (allHeading) allHeading.innerText = `All Photos (${photos.length})`;
+
+    if (photos.length === 0) {
+        const emptyHtml = `<div style="grid-column:1/-1;text-align:center;padding:34px 16px;color:var(--text-muted);font-size:0.86rem;">🖼️ No photos yet. Take a photo with <b>Camera</b> or draw in <b>Paint</b>!</div>`;
+        recentsRow.innerHTML = emptyHtml;
+        allRow.innerHTML = '';
+        return;
+    }
+
+    const makeTile = (p) => {
+        const safeUrl = encodeURIComponent(p.url);
+        const safeName = encodeURIComponent(p.name);
+        return `
+            <div class="soma-photo-tile" onclick="openSomaPhotoFromEncoded('${safeUrl}', '${safeName}')" title="${p.name}">
+                <img src="${p.url}" alt="${p.name}" loading="lazy" />
+                <button class="soma-photo-del-badge" title="Delete Photo" onclick="event.stopPropagation(); deletePhotoByUrl('${safeUrl}', '${safeName}')">✕</button>
+            </div>
+        `;
+    };
+
+    recentsRow.innerHTML = photos.slice(0, 4).map(makeTile).join('');
+    allRow.innerHTML = photos.map(makeTile).join('');
+}
+
+function openSomaPhotoFromEncoded(encodedUrl, encodedName) {
+    loadSelectedPhotoAsset(decodeURIComponent(encodedUrl), decodeURIComponent(encodedName));
+}
+
+function loadSelectedPhotoAsset(imgUrlPath, titleName = 'Photo') {
     if (typeof playSound === 'function') playSound('click');
-    
-    const imageWorkspaceGrid = document.getElementById('photo-gallery-grid');
-    const targetRenderElement = document.getElementById('pic-viewer-render-target');
-    const imageToolbarMatrix = document.getElementById('photo-toolbar-matrix');
-    
 
-    if (!targetRenderElement || !imageWorkspaceGrid) return;
+    currentViewedPhotoUrl = imgUrlPath;
+    currentViewedPhotoName = titleName;
 
-    // Zero-out active transforms
+    const gallery = document.getElementById('photo-gallery-grid');
+    const stage = document.getElementById('photo-stage-wrapper');
+    const img = document.getElementById('pic-viewer-render-target');
+    const toolbar = document.getElementById('photo-toolbar-matrix');
+    const headerTitle = document.getElementById('photo-header-title');
+
     photoScaleFactor = 1.0;
     photoRotationDegrees = 0;
-    targetRenderElement.style.transform = `scale(1) rotate(0deg)`;
 
-    // Inject Image and swap layout blocks
-    targetRenderElement.src = imgUrlPath;
-    targetRenderElement.style.display = 'block';
-    imageWorkspaceGrid.style.display = 'none';
+    if (headerTitle) headerTitle.innerText = `Photos · ${titleName}`;
+    if (img) {
+        img.style.transform = 'scale(1) rotate(0deg)';
+        img.src = imgUrlPath;
+        img.style.display = 'block';
+    }
+    if (gallery) gallery.style.display = 'none';
+    if (stage) stage.style.display = 'flex';
+    if (toolbar) toolbar.style.display = 'flex';
+}
 
-    // Slide up active manipulation controls
-    if (imageToolbarMatrix) {
-        imageToolbarMatrix.style.display = 'flex';
+async function deletePhotoByUrl(encodedUrl, encodedName) {
+    const url = decodeURIComponent(encodedUrl);
+    const name = decodeURIComponent(encodedName);
+    if (somaFileSystem['my-space/pictures']?.items) {
+        const target = somaFileSystem['my-space/pictures'].items.find(item => item.content === url && item.name === name);
+        if (target && target.idbId) {
+            await idbDeleteMedia(target.idbId);
+        }
+        somaFileSystem['my-space/pictures'].items = somaFileSystem['my-space/pictures'].items.filter(
+            item => !(item.content === url && item.name === name)
+        );
+        commitFileSystem();
+    }
+
+    renderSomaPhotosGallery();
+    if (currentActiveDirectoryKey === 'my-space/pictures' && typeof openWindow === 'function') {
+        openWindow('my-space/pictures');
     }
 }
 
-/**
- * Manual stream link trigger hook
- */
-function triggerManualPhotoLoad() {
-    if (typeof playSound === 'function') playSound('click');
-    const userImageStreamInput = prompt("Enter secure image resource URL:", "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800");
-
-    if (userImageStreamInput && userImageStreamInput.trim().startsWith('https://')) {
-        loadSelectedPhotoAsset(userImageStreamInput.trim());
-    } else if (userImageStreamInput) {
-        somaAlert("Security Alert: Invalid secure resource link path.");
-    }
+function deleteCurrentViewedPhoto() {
+    if (!currentViewedPhotoUrl) return;
+    deletePhotoByUrl(encodeURIComponent(currentViewedPhotoUrl), encodeURIComponent(currentViewedPhotoName || ''));
+    resetPhotoViewer();
 }
 
-/**
- * 🧹 Clears active photo states and restores view back to the horizontal Matrix Grid workspace
- */
-/**
- * 🧹 Clears active photo states and restores view back to the horizontal Matrix Grid workspace
- */
 function resetPhotoViewer() {
     if (typeof playSound === 'function') playSound('click');
 
-    const imageWorkspaceGrid = document.getElementById('photo-gallery-grid');
-    const targetRenderElement = document.getElementById('pic-viewer-render-target');
-    const imageToolbarMatrix = document.getElementById('photo-toolbar-matrix');
+    const gallery = document.getElementById('photo-gallery-grid');
+    const stage = document.getElementById('photo-stage-wrapper');
+    const img = document.getElementById('pic-viewer-render-target');
+    const toolbar = document.getElementById('photo-toolbar-matrix');
+    const headerTitle = document.getElementById('photo-header-title');
 
-    // 🌟 RESET HEADER TITLE TO DEFAULT (No file name)
-    const picHeader = document.querySelector('#app-pictures .window-header #window-title') || 
-                      document.querySelector('#app-pictures .window-header .header-title');
-    if (picHeader) {
-        picHeader.innerText = "Photos"; // Reverts back to clean default
-    }
-
-    // Tear down active transformation tracking properties
     photoScaleFactor = 1.0;
     photoRotationDegrees = 0;
 
-    if (targetRenderElement) {
-        targetRenderElement.style.transform = `scale(1) rotate(0deg)`;
-        targetRenderElement.style.display = 'none';
-        targetRenderElement.src = ''; 
+    if (headerTitle) headerTitle.innerText = 'Photos';
+    if (img) {
+        img.style.transform = 'scale(1) rotate(0deg)';
+        img.src = '';
     }
-
-    // Return to default Horizontal Grid view
-    if (imageWorkspaceGrid) {
-        imageWorkspaceGrid.style.display = 'flex';
-    }
-
-    // Hide processing adjustments bar
-    if (imageToolbarMatrix) {
-        imageToolbarMatrix.style.display = 'none';
-    }
+    if (stage) stage.style.display = 'none';
+    if (toolbar) toolbar.style.display = 'none';
+    if (gallery) gallery.style.display = 'block';
+    renderSomaPhotosGallery();
 }
 
-// Example desktop shortcut trigger:
-function triggerPhotosShortcut() {
-    openApp('app-pictures');
-    
-    // Reset to default on normal manual app opening
-    const picHeader = document.querySelector('#app-pictures .window-header #window-title') || 
-                      document.querySelector('#app-pictures .window-header .header-title');
-    if (picHeader) {
-        picHeader.innerText = "Photos"; 
-    }
-    
-    // Also ensure the gallery grid is displayed and the image is cleared
-    resetPhotoViewer(); 
-}
-/**
- * Zoom operations
- */
-function adjustPhotoScale(incrementValue) {
-    const targetRenderElement = document.getElementById('pic-viewer-render-target');
-    if (!targetRenderElement) return;
-
-    photoScaleFactor = Math.max(0.2, Math.min(3.0, photoScaleFactor + incrementValue));
-    targetRenderElement.style.transform = `scale(${photoScaleFactor}) rotate(${photoRotationDegrees}deg)`;
+function adjustPhotoScale(delta) {
+    const img = document.getElementById('pic-viewer-render-target');
+    if (!img) return;
+    photoScaleFactor = Math.max(0.25, Math.min(3.5, photoScaleFactor + delta));
+    img.style.transform = `scale(${photoScaleFactor}) rotate(${photoRotationDegrees}deg)`;
 }
 
-/**
- * Rotate operations
- */
 function rotatePhotoDeg() {
-    const targetRenderElement = document.getElementById('pic-viewer-render-target');
-    if (!targetRenderElement) return;
-
+    const img = document.getElementById('pic-viewer-render-target');
+    if (!img) return;
     photoRotationDegrees = (photoRotationDegrees + 90) % 360;
-    targetRenderElement.style.transform = `scale(${photoScaleFactor}) rotate(${photoRotationDegrees}deg)`;
+    img.style.transform = `scale(${photoScaleFactor}) rotate(${photoRotationDegrees}deg)`;
 }
-/**
- * 📄 UTILITY STRUCTURAL MATRIX CALCULATOR
- */
-function applyPhotoTransformations(imgEl) {
-    imgEl.style.transform = `scale(${currentPhotoZoomScale}) rotate(${currentPhotoRotationAngle}deg)`;
-}
+
+
+
+/* --- Smooth Maximize & Restore Handler for Photos --- */
+const _origMaximizeApp = maximizeApp;
+maximizeApp = function(windowId) {
+    if (windowId !== 'app-pictures') return _origMaximizeApp(windowId);
+
+    const winEl = document.getElementById('app-pictures');
+    if (!winEl) return;
+    playSound('click');
+
+    if (winEl.classList.contains('maximized')) {
+        winEl.classList.remove('maximized');
+        const sx = parseFloat(winEl.getAttribute('data-soma-x')) || 0;
+        const sy = parseFloat(winEl.getAttribute('data-soma-y')) || 0;
+        winEl.style.transform = `translate3d(${sx}px, ${sy}px, 0px)`;
+    } else {
+        winEl.classList.add('maximized');
+    }
+    renderTaskbarTrays();
+};
+
+const _origRestoreApp = restoreApp;
+restoreApp = function(windowId) {
+    if (windowId !== 'app-pictures') return _origRestoreApp(windowId);
+
+    const winEl = document.getElementById('app-pictures');
+    if (!winEl) return;
+    playSound('clear');
+
+    winEl.classList.remove('minimized');
+    if (!winEl.classList.contains('maximized')) {
+        const sx = parseFloat(winEl.getAttribute('data-soma-x')) || 0;
+        const sy = parseFloat(winEl.getAttribute('data-soma-y')) || 0;
+        winEl.style.transform = `translate3d(${sx}px, ${sy}px, 0px)`;
+    }
+    focusAppWindow('app-pictures');
+    renderTaskbarTrays();
+};
+
+document.addEventListener('DOMContentLoaded', renderSomaPhotosGallery);
 
 // ==========================================
 // 📸 SOMA CORE CAMERA HARDWARE DRIVER ENGINE
@@ -2680,14 +3331,14 @@ function openCameraApp(windowId) {
     videoElement.srcObject = stream;
     videoElement.play();
     
-    // ✨ ADD THIS LINE: Hide the status message when the stream is active
-    document.getElementById('camera-status-msg').style.display = 'none';
+    const camStatus = document.getElementById('camera-status-msg');
+    if (camStatus) camStatus.style.display = 'none';
 })
             .catch(function (err) {
-                somaAlert("Soma Hardware Interface Error: Unable to access system video input stream hardware devices.");
+                somaAlert('Camera Unavailable', 'Please allow camera access in your browser to take photos or videos.', '📸');
             });
     } else {
-        somaAlert("Soma Feature Fault: Video hardware input interfaces are not supported on this browser host environment platform.");
+        somaAlert('Camera Not Supported', 'Your browser does not support camera access.', '📸');
     }
     
 }
@@ -2695,44 +3346,163 @@ function openCameraApp(windowId) {
 /**
  * Snap photo image and record data values instantly to filesystem database nodes
  */
+let activeCameraMode = 'photo';
+let cameraVideoRecorder = null;
+let cameraVideoChunks = [];
+let cameraRecTimerInterval = null;
+let cameraRecElapsed = 0;
+
+function setCameraMode(mode) {
+    activeCameraMode = mode;
+    const photoBtn = document.getElementById('cam-mode-photo');
+    const videoBtn = document.getElementById('cam-mode-video');
+    const actionBtn = document.getElementById('cam-primary-action-btn');
+
+    if (photoBtn) photoBtn.classList.toggle('active', mode === 'photo');
+    if (videoBtn) videoBtn.classList.toggle('active', mode === 'video');
+    if (actionBtn) {
+        actionBtn.classList.remove('recording-active');
+        actionBtn.innerText = mode === 'photo' ? '📸 Snap Photo' : '⏺ Record Video';
+    }
+}
+
+function handleCameraPrimaryAction() {
+    if (activeCameraMode === 'photo') {
+        takeCameraSnapshot();
+    } else {
+        toggleCameraVideoRecording();
+    }
+}
+
 function takeCameraSnapshot() {
     const video = document.getElementById('camera-stream-preview');
     const canvas = document.getElementById('camera-capture-canvas');
-    
     if (!video || !canvas || !mediaStreamTrackerInstance) return;
 
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
     const ctx = canvas.getContext('2d');
-    
-    // Draw the active image frame from the video track onto the hidden canvas sector
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    
-    // Transform layout content maps into base64 Data URL frames
-    const snapshotDataUrl = canvas.toDataURL('image/jpeg');
-    const imageTimestampName = `Capture_${Date.now()}.jpg`;
 
-    // Inject direct file record structures down onto the standard target directory array paths
-    if (somaFileSystem['my-space/pictures']) {
-        somaFileSystem['my-space/pictures'].items.push({
-            icon: '🖼️',
+    canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const imageTimestampName = `Capture_${Date.now().toString().slice(-6)}.jpg`;
+        const rec = {
+            id: `img_${Date.now()}`,
             name: imageTimestampName,
             type: 'image',
-            content: snapshotDataUrl,
-            meta: 'Camera Capture Snapshot File'
-        });
+            icon: '🖼️',
+            meta: 'Camera Photo',
+            blob,
+            createdAt: Date.now()
+        };
+        await idbSaveMedia(rec);
+        const objUrl = getMediaObjectUrl(rec);
 
-        // Save modifications into LocalStorage via existing systems
-        if (typeof commitFileSystem === 'function') {
+        if (somaFileSystem['my-space/pictures']) {
+            somaFileSystem['my-space/pictures'].items.unshift({
+                idbId: rec.id,
+                icon: '🖼️',
+                name: imageTimestampName,
+                type: 'image',
+                content: objUrl,
+                meta: 'Camera Photo'
+            });
             commitFileSystem();
+            if (typeof renderSomaPhotosGallery === 'function') renderSomaPhotosGallery();
+            if (typeof playSound === 'function') playSound('click');
+            somaAlert('Photo Saved', `Saved as ${imageTimestampName} in Photos.`, '📸');
+            if (currentActiveDirectoryKey === 'my-space/pictures' && typeof openWindow === 'function') {
+                openWindow('my-space/pictures');
+            }
+        }
+    }, 'image/jpeg', 0.92);
+}
+
+async function toggleCameraVideoRecording() {
+    const actionBtn = document.getElementById('cam-primary-action-btn');
+    const recBadge = document.getElementById('camera-rec-badge');
+    const recTimer = document.getElementById('camera-rec-timer');
+
+    if (cameraVideoRecorder && cameraVideoRecorder.state === 'recording') {
+        cameraVideoRecorder.stop();
+        clearInterval(cameraRecTimerInterval);
+        if (recBadge) recBadge.classList.add('hidden');
+        if (actionBtn) {
+            actionBtn.classList.remove('recording-active');
+            actionBtn.innerText = '⏺ Record Video';
+        }
+        return;
+    }
+
+    if (!mediaStreamTrackerInstance) return;
+
+    try {
+        let recordStream = mediaStreamTrackerInstance;
+        try {
+            const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            recordStream = new MediaStream([
+                ...mediaStreamTrackerInstance.getVideoTracks(),
+                ...audioStream.getAudioTracks()
+            ]);
+        } catch (e) {
+            // Fallback to video-only if microphone permission is unavailable
         }
 
-        // Notify User
-        if (typeof playSound === 'function') playSound('click');
-        somaAlert(`📸 Snapshot Saved! Saved securely inside your "Pictures" directory registry as: ${imageTimestampName}`);
+        cameraVideoChunks = [];
+        cameraVideoRecorder = new MediaRecorder(recordStream);
 
-        // If the active File Explorer is viewing Pictures folder right now, force clear and redraw
-        if (currentActiveDirectoryKey === 'my-space/pictures' && typeof openWindow === 'function') {
-            openWindow('my-space/pictures');
+        cameraVideoRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) cameraVideoChunks.push(e.data);
+        };
+
+        cameraVideoRecorder.onstop = async () => {
+            const blob = new Blob(cameraVideoChunks, { type: 'video/webm' });
+            const videoName = `CamVideo_${Date.now().toString().slice(-6)}.webm`;
+            const rec = {
+                id: `vid_${Date.now()}`,
+                name: videoName,
+                type: 'video',
+                icon: '🎬',
+                meta: 'Camera Recording',
+                blob,
+                createdAt: Date.now()
+            };
+            await idbSaveMedia(rec);
+            const objUrl = getMediaObjectUrl(rec);
+
+            if (somaFileSystem['my-space/videos']) {
+                somaFileSystem['my-space/videos'].items.unshift({
+                    idbId: rec.id,
+                    icon: '🎬',
+                    name: videoName,
+                    type: 'video',
+                    content: objUrl,
+                    meta: 'Camera Recording'
+                });
+                commitFileSystem();
+            }
+            if (typeof renderSomaVideoRecents === 'function') renderSomaVideoRecents();
+            if (currentActiveDirectoryKey === 'my-space/videos' && typeof openWindow === 'function') {
+                openWindow('my-space/videos');
+            }
+            somaAlert('Video Saved', `Saved as ${videoName} in Video Player.`, '🎬');
+        };
+
+        cameraVideoRecorder.start();
+        cameraRecElapsed = 0;
+        if (recBadge) recBadge.classList.remove('hidden');
+        if (recTimer) recTimer.innerText = '00:00';
+        if (actionBtn) {
+            actionBtn.classList.add('recording-active');
+            actionBtn.innerText = '⏹ Stop Recording';
         }
+        cameraRecTimerInterval = setInterval(() => {
+            cameraRecElapsed++;
+            if (recTimer) recTimer.innerText = formatTimeSeconds(cameraRecElapsed);
+        }, 1000);
+    } catch (err) {
+        somaAlert('Recording Failed', 'Could not start video recording. Please check camera permissions.', '🎬');
     }
 }
 
@@ -2770,9 +3540,13 @@ function closeCameraApp(windowId) {
  * @param {string} message - The system alert context
  * @param {string} icon - Optional custom emoji parameter (default: ⚠️)
  */
-function somaAlert(title, message, icon = '⚠️') {
-    // Play system notification sound if exist
-    if (typeof playSound === 'function') playSound('notification');
+function somaAlert(title, message, icon = '✨') {
+    if (typeof playSound === 'function') playSound('click');
+
+    if (message === undefined || message === null || message === '') {
+        message = title;
+        title = 'Soma OS';
+    }
 
     const alertOverlay = document.getElementById('soma-alert-overlay');
     const alertTitle = document.getElementById('soma-alert-title');
@@ -2780,14 +3554,12 @@ function somaAlert(title, message, icon = '⚠️') {
     const alertIcon = document.getElementById('soma-alert-icon-target');
 
     if (!alertOverlay || !alertTitle || !alertMessage) {
-        // Fallback safety in case DOM fails to load the alert element
         alert(message);
         return;
     }
 
-    // Assign parameters dynamically
     alertTitle.innerText = title;
-    alertMessage.innerText = message || '';
+    alertMessage.innerText = message;
     if (alertIcon) alertIcon.innerText = icon;
 
     // Trigger visual opening transition
@@ -2823,16 +3595,30 @@ let drawing = false;
  * 🎨 1. Initialize canvas size and brush settings
  */
 function initPaint() {
-    if (!canvas) return;
-    
-    // Ensure canvas matches its container dimensions
+    if (!canvas || !ctx) return;
+
     const container = canvas.parentElement;
-    canvas.width = container.clientWidth || canvas.offsetWidth || 700;
-    canvas.height = container.clientHeight || canvas.offsetHeight || 460;
-    
-    // Configure default brush join qualities
+    const targetW = (container && container.clientWidth) ? container.clientWidth : 700;
+    const targetH = (container && container.clientHeight) ? container.clientHeight : 460;
+
+    if (canvas.width === targetW && canvas.height === targetH) return;
+
+    let backup = null;
+    if (canvas.width > 0 && canvas.height > 0) {
+        backup = document.createElement('canvas');
+        backup.width = canvas.width;
+        backup.height = canvas.height;
+        backup.getContext('2d').drawImage(canvas, 0, 0);
+    }
+
+    canvas.width = targetW;
+    canvas.height = targetH;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    if (backup) {
+        ctx.drawImage(backup, 0, 0);
+    }
 }
 
 /**
@@ -2901,10 +3687,43 @@ function clearCanvas() {
 
 function saveCanvas() {
     if (!canvas) return;
-    const link = document.createElement('a');
-    link.download = 'Soma-Masterpiece.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    const fileName = `Painting_${Date.now().toString().slice(-5)}.png`;
+    canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const rec = {
+            id: `img_${Date.now()}`,
+            name: fileName,
+            type: 'image',
+            icon: '🎨',
+            meta: 'Soma Paint Artwork',
+            blob,
+            createdAt: Date.now()
+        };
+        await idbSaveMedia(rec);
+        const objUrl = getMediaObjectUrl(rec);
+
+        if (somaFileSystem['my-space/pictures']) {
+            somaFileSystem['my-space/pictures'].items.unshift({
+                idbId: rec.id,
+                icon: '🎨',
+                name: fileName,
+                type: 'image',
+                content: objUrl,
+                meta: 'Soma Paint Artwork'
+            });
+            commitFileSystem();
+            if (typeof renderSomaPhotosGallery === 'function') renderSomaPhotosGallery();
+            if (currentActiveDirectoryKey === 'my-space/pictures' && typeof openWindow === 'function') {
+                openWindow('my-space/pictures');
+            }
+        }
+
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = objUrl;
+        link.click();
+        somaAlert('Drawing Saved', `Saved as ${fileName} in Photos.`, '🎨');
+    }, 'image/png');
 }
 
 // Initial Call
@@ -3305,25 +4124,55 @@ function toggleVoiceAssistant() {
     }
 }
 
+function speakResponse(text) {
+    const status = document.getElementById('voice-status');
+    if (status) status.innerText = text;
+
+    if ('speechSynthesis' in window) {
+        try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 1.0;
+            utter.pitch = 1.05;
+            window.speechSynthesis.speak(utter);
+        } catch (e) {
+            console.log('Speech synthesis fallback:', e);
+        }
+    }
+}
+
+function submitVoiceTextCommand() {
+    const input = document.getElementById('voice-text-input');
+    if (!input || !input.value.trim()) return;
+    const cmd = input.value.trim().toLowerCase();
+    const transcriptEl = document.getElementById('voice-transcript');
+    if (transcriptEl) transcriptEl.innerText = `"${cmd}"`;
+    input.value = '';
+    processVoiceCommand(cmd);
+}
+
 function updateVoiceOrb(active, statusText) {
     const orb = document.getElementById('voice-orb');
+    const ring1 = document.getElementById('voice-pulse-ring-1');
+    const ring2 = document.getElementById('voice-pulse-ring-2');
+    const waveform = document.getElementById('voice-waveform');
     const status = document.getElementById('voice-status');
     const btn = document.getElementById('voice-listen-btn');
 
     if (status) status.innerText = statusText;
 
     if (active) {
-        if (orb) {
-            orb.style.boxShadow = "0 0 35px #00cec9, 0 0 15px #6c5ce7";
-            orb.style.transform = "scale(1.1)";
-        }
-        if (btn) btn.innerText = "🛑 Stop Listening";
+        if (orb) orb.classList.add('listening');
+        if (ring1) ring1.classList.add('listening-ring-1');
+        if (ring2) ring2.classList.add('listening-ring-2');
+        if (waveform) waveform.classList.remove('hidden');
+        if (btn) btn.innerHTML = '<span class="btn-icon">🛑</span><span class="btn-text">Stop Listening</span>';
     } else {
-        if (orb) {
-            orb.style.boxShadow = "0 0 20px rgba(108, 92, 231, 0.6)";
-            orb.style.transform = "scale(1)";
-        }
-        if (btn) btn.innerText = "🎤 Start Listening";
+        if (orb) orb.classList.remove('listening');
+        if (ring1) ring1.classList.remove('listening-ring-1');
+        if (ring2) ring2.classList.remove('listening-ring-2');
+        if (waveform) waveform.classList.add('hidden');
+        if (btn) btn.innerHTML = '<span class="btn-icon">🎤</span><span class="btn-text">Start Listening</span>';
     }
 }
 
@@ -3428,7 +4277,7 @@ function processVoiceCommand(cmd) {
 
     // 3. CLOSE APPS / WINDOWS
     else if (cmd.includes("close") || cmd.includes("exit") || cmd.includes("shut")) {
-        if (cmd.includes("notes") || cmd.includes("my space")) closeApp('my-space');
+        if (cmd.includes("notes") || cmd.includes("my space") || cmd.includes("files")) closeApp('system-window');
         else if (cmd.includes("notepad")) closeApp('app-notepad');
         else if (cmd.includes("terminal")) closeApp('app-terminal');
         else if (cmd.includes("calculator")) closeApp('app-calculator');
@@ -3474,9 +4323,32 @@ function processVoiceCommand(cmd) {
         speakResponse(report);
     } 
 
+    else if (cmd.includes("browser") || cmd.includes("web")) {
+        openApp('app-browser');
+        speakResponse("Opening Soma Web Browser.");
+    } else if (cmd.includes("dark mode") || cmd.includes("light mode") || cmd.includes("theme")) {
+        toggleTheme();
+        speakResponse("Switched system theme.");
+    } else if (cmd.includes("time")) {
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        speakResponse(`The current time is ${nowStr}.`);
+    } else if (cmd.includes("date") || cmd.includes("day")) {
+        const dateStr = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+        speakResponse(`Today is ${dateStr}.`);
+    } else if (cmd.includes("battery")) {
+        const pctEl = document.getElementById('sys-battery-pct');
+        const batEl = document.getElementById('sys-battery');
+        const info = (batEl && batEl.title) ? batEl.title : (pctEl ? pctEl.innerText : 'unavailable');
+        speakResponse(info);
+    } else if (cmd.includes("wifi") || cmd.includes("network") || cmd.includes("internet")) {
+        const wifiEl = document.getElementById('sys-wifi');
+        speakResponse(wifiEl && wifiEl.title ? wifiEl.title : (navigator.onLine ? "Wi-Fi is online." : "You are offline."));
+    } else if (cmd.includes("hello") || cmd.includes("hi")) {
+        speakResponse("Hello! How can I help you in Soma OS today?");
+    }
     // 5. UNKNOWN COMMAND RECOVERY
     else {
-        speakResponse("Command not recognized. Try saying open Notepad, move left, maximize, or close Store.");
+        speakResponse("Try saying: open Notepad, open Paint, battery status, or what time is it.");
     }
 }
 
@@ -3624,6 +4496,8 @@ function openInExternalTab() {
         window.open(urlBar.value, '_blank');
     }
 }
+
+
 
 // ── SERVICE WORKER ──
     if ("serviceWorker" in navigator) {

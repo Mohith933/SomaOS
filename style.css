@@ -1087,48 +1087,326 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
     to { transform: rotate(360deg); }
 }
 
-/* ========================================== */
-/* 🎬 CINEMA STYLINGS & VIDEO SIMULATIONS    */
-/* ========================================== */
-@keyframes pulse {
-    0% { transform: scale(0.9); opacity: 0.6; filter: hue-rotate(0deg); }
-    100% { transform: scale(1.15); opacity: 1; filter: hue-rotate(90deg); }
+
+/* ===================================================
+   🎬 SOMA CINEMA RECENTS CARDS
+   =================================================== */
+.soma-cinema-recents-wrap {
+    width: 100%;
+    height: 100%;
+    padding: 16px 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
 }
 
-.video-control-btn {
-    background: transparent;
-    border: 1px solid rgba(255,255,255,0.2);
-    border-radius: 4px;
-    padding: 4px 10px;
-    transition: all 0.2s ease;
-}
-.video-control-btn:hover {
-    background: rgba(255,255,255,0.15);
-    border-color: #fdcb6e;
-}
-/* 🎬 CUSTOM SOMA CINEMA TIMELINE KNOB */
-#video-progress-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    background: rgba(255, 255, 255, 0.2);
-    outline: none;
-    transition: background 0.2s;
+.soma-cinema-recents-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
 }
 
-#video-progress-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #fdcb6e;
+.soma-cinema-recents-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-color);
+}
+
+.soma-cinema-mini-btn {
+    background: var(--card-bg);
+    color: var(--text-color);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 0 6px rgba(253, 203, 110, 0.8);
-    transition: transform 0.1s ease;
+    transition: background 0.15s ease, transform 0.15s ease;
 }
 
-#video-progress-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.3);
+.soma-cinema-mini-btn:hover {
+    background: var(--card-hover);
+    transform: translateY(-1px);
+}
+
+.soma-cinema-recents-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 14px;
+}
+
+.soma-recent-video-card {
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 8px;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.soma-recent-video-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-color);
+    box-shadow: var(--shadow);
+}
+
+.soma-recent-thumb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+}
+
+.soma-recent-thumb img,
+.soma-recent-thumb video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.soma-recent-play-badge {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+}
+
+.soma-recent-meta {
+    padding: 8px 4px 2px;
+}
+
+.soma-recent-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.soma-recent-size {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-family: monospace;
+}
+
+/* ===================================================
+   🎬 SOMA CINEMA RECENTS & PLAYER STYLES
+   =================================================== */
+.soma-video-body {
+    padding: 0 !important;
+    height: calc(100% - 54px);
+    background: var(--sidebar-bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.soma-video-recents {
+    flex: 1;
+    padding: 18px 20px;
+    overflow-y: auto;
+}
+
+.soma-video-recents-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.soma-video-heading {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-color);
+}
+
+.soma-video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 14px;
+}
+
+.soma-video-card {
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 10px;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.soma-video-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-color);
+    box-shadow: var(--shadow);
+}
+
+.soma-video-thumb {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+    margin-bottom: 8px;
+}
+
+.soma-video-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    opacity: 0.85;
+}
+
+.soma-video-play-circle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.soma-video-card-name {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.soma-video-card-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.soma-video-player {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.soma-video-top-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+}
+
+.soma-video-playing-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.soma-video-screen {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    overflow: hidden;
+}
+
+#video-player-render-target {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: none;
+}
+
+.soma-video-controls {
+    background: var(--panel-bg);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.soma-video-time-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.soma-video-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.soma-video-btn, .soma-video-mini-btn {
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-color);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 10px;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.soma-video-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+}
+
+.soma-video-btn:hover, .soma-video-mini-btn:hover {
+    background: var(--card-hover);
+    transform: translateY(-1px);
+}
+
+.soma-video-slider {
+    flex: 1;
+    cursor: pointer;
+    accent-color: var(--accent-color);
+    height: 5px;
+    border-radius: 4px;
 }
 
 /* ========================================== */
@@ -1971,6 +2249,147 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
     pointer-events: none;
 }
 
+/* ===================================================
+   🖼️ SOMA PHOTOS UNIFORM THEME STYLES
+   =================================================== */
+.soma-photos-body {
+    flex: 1;
+    height: calc(100% - 54px);
+    background: var(--sidebar-bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+}
+
+.soma-photos-gallery {
+    flex: 1;
+    padding: 18px 20px;
+    overflow-y: auto;
+}
+
+.soma-photos-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.soma-photos-heading {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-color);
+}
+
+.soma-photos-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 12px;
+}
+
+.soma-photo-tile {
+    aspect-ratio: 4 / 3;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* ===================================================
+   🖼️ SMOOTH MINIMIZE & MAXIMIZE ONLY FOR PHOTOS APP
+   =================================================== */
+#app-pictures {
+    transition:
+        top 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        left 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.28s ease !important;
+    will-change: top, left, width, height, transform, opacity;
+}
+
+/* Smoothly reset any drag offset when Photos is maximized */
+#app-pictures.maximized {
+    transform: translate3d(0px, 0px, 0px) !important;
+}
+
+/* Smooth genie/dock shrink effect when Photos is minimized */
+#app-pictures.minimized {
+    display: flex !important; /* Overrides .window.minimized { display: none !important; } so animation plays */
+    transform: translate3d(0px, 260px, 0px) scale(0.25) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+/* Smoothly adapt photo tiles & viewer image during window resize */
+#app-pictures .soma-photo-tile,
+#app-pictures .soma-photos-stage img {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.soma-photo-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.soma-photo-tile:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-color);
+    box-shadow: var(--shadow);
+}
+
+.soma-photos-mini-btn {
+    background: var(--card-bg);
+    color: var(--text-color);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.soma-photos-mini-btn:hover {
+    background: var(--card-hover);
+    transform: translateY(-1px);
+}
+
+.soma-photos-stage {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.soma-photos-stage img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 12px;
+    transition: transform 0.15s ease-out;
+}
+
+.soma-photos-viewer-bar {
+    background: var(--panel-bg);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 8px 14px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
 /* ============================================================================
    🪐 SOMA 2.0 PREMIUM SYSTEM DIALOG THEME
    ============================================================================ */
@@ -2106,8 +2525,8 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
 .divider { width: 1px; height: 20px; background: rgba(255,255,255,0.1); }
 
 .paint-capsule button {
-    background: none; border: none; color: white; font-size: 1.2rem; cursor: pointer;
-    opacity: 0.7; transition: opacity 0.2s;
+    background: none; border: none; color: var(--text-color); font-size: 1.2rem; cursor: pointer;
+    opacity: 0.8; transition: opacity 0.2s, transform 0.15s;
 }
 .paint-capsule button:hover { opacity: 1; }
 
@@ -2292,4 +2711,450 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
     0%, 100% { transform: translateY(0px); }
     50% { transform: translateY(-8px); }
 }
+/* ===================================================
+   🎵 SOMA AUDIO PLAYLIST & 🎙️ VOICE INPUT STYLES
+   =================================================== */
+.soma-music-playlist {
+    width: 100%;
+    max-height: 115px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 10px;
+}
 
+.soma-music-track-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    color: var(--text-color);
+    transition: background 0.15s ease;
+}
+
+.soma-music-track-row:hover {
+    background: var(--card-hover);
+}
+
+.soma-music-track-row.active-track {
+    background: var(--accent-color);
+    color: #fff;
+    font-weight: 600;
+}
+
+.voice-text-row {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+}
+
+.voice-text-row input {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-color);
+    font-size: 0.8rem;
+    outline: none;
+}
+
+.voice-send-btn {
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: none;
+    background: #6c5ce7;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.soma-photo-tile {
+    position: relative;
+}
+
+.soma-photo-del-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-size: 0.7rem;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease, background 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.soma-photo-tile:hover .soma-photo-del-badge {
+    opacity: 1;
+}
+
+.soma-photo-del-badge:hover {
+    background: #ff7675;
+}
+
+/* ===================================================
+   📸 CAMERA PHOTO/VIDEO MODE + 🎵 AUDIO STUDIO + 🖼️ HD WALLPAPERS
+   =================================================== */
+.camera-rec-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid rgba(255, 118, 117, 0.5);
+}
+
+.rec-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ff4d6d;
+    animation: pulse 1s infinite;
+}
+
+.camera-controls-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    padding: 4px 4px 0;
+}
+
+.camera-mode-switch {
+    display: flex;
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 20px;
+    padding: 3px;
+    gap: 4px;
+}
+
+.cam-mode-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-color);
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.cam-mode-btn.active {
+    background: var(--accent-color);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.cam-shutter-btn {
+    background: var(--accent-color);
+    color: #fff;
+    border: none;
+    padding: 9px 20px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    border-radius: 20px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.cam-shutter-btn:hover {
+    transform: scale(1.04);
+}
+
+.cam-shutter-btn.recording-active {
+    background: #ff4d6d;
+}
+
+/* Audio Equalizer Bars */
+.audio-eq-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    height: 18px;
+    margin-top: 8px;
+    opacity: 0.35;
+}
+
+.audio-eq-bars span {
+    width: 4px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--accent-color);
+    transition: height 0.2s ease;
+}
+
+.audio-eq-bars.playing {
+    opacity: 1;
+}
+
+.audio-eq-bars.playing span {
+    animation: audioEqBounce 0.75s infinite ease-in-out alternate;
+}
+
+.audio-eq-bars.playing span:nth-child(2) { animation-delay: 0.12s; }
+.audio-eq-bars.playing span:nth-child(3) { animation-delay: 0.28s; }
+.audio-eq-bars.playing span:nth-child(4) { animation-delay: 0.08s; }
+.audio-eq-bars.playing span:nth-child(5) { animation-delay: 0.34s; }
+.audio-eq-bars.playing span:nth-child(6) { animation-delay: 0.2s; }
+.audio-eq-bars.playing span:nth-child(7) { animation-delay: 0.4s; }
+
+@keyframes audioEqBounce {
+    0% { height: 4px; }
+    100% { height: 18px; }
+}
+
+/* High-Resolution Mesh Wallpapers */
+#desktop, #system-auth-layer {
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+
+.wp-card {
+    position: relative;
+    height: 68px !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.wp-hd-1 {
+    background: radial-gradient(at 15% 20%, #00cec9 0px, transparent 55%),
+                radial-gradient(at 85% 30%, #6c5ce7 0px, transparent 55%),
+                radial-gradient(at 50% 90%, #0984e3 0px, transparent 60%), #0b1021;
+}
+
+.wp-hd-2 {
+    background: radial-gradient(at 20% 25%, #fd79a8 0px, transparent 55%),
+                radial-gradient(at 80% 70%, #6c5ce7 0px, transparent 55%),
+                radial-gradient(at 50% 50%, #2d1b69 0px, transparent 70%), #090617;
+}
+
+.wp-hd-3 {
+    background: radial-gradient(at 20% 20%, #ffdde1 0px, transparent 60%),
+                radial-gradient(at 85% 25%, #ffb3c6 0px, transparent 55%),
+                radial-gradient(at 45% 85%, #a1c4fd 0px, transparent 65%), #fff0f5;
+    color: #4a3538;
+    text-shadow: none;
+}
+
+.wp-hd-4 {
+    background: radial-gradient(at 15% 80%, #00b894 0px, transparent 55%),
+                radial-gradient(at 80% 20%, #0984e3 0px, transparent 55%),
+                linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+}
+
+.wp-hd-5 {
+    background: radial-gradient(at 25% 25%, #ff9a9e 0px, transparent 55%),
+                radial-gradient(at 80% 75%, #fad0c4 0px, transparent 55%),
+                linear-gradient(135deg, #ff758c 0%, #ff7eb3 100%);
+}
+
+.wp-hd-6 {
+    background: radial-gradient(at 75% 20%, rgba(162, 155, 254, 0.28) 0px, transparent 50%),
+                radial-gradient(at 20% 80%, rgba(0, 206, 201, 0.22) 0px, transparent 50%),
+                linear-gradient(135deg, #111827 0%, #030712 100%);
+}
+
+.soma-video-thumb video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+}
+
+/* ===================================================
+   📝 SOMA NOTEPAD SPLIT LAYOUT (TITLE TOP + FILES RIGHT)
+   =================================================== */
+.notepad-main-layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    gap: 10px;
+    padding: 10px 12px 0 12px;
+}
+
+.notepad-editor-pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.notepad-title-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.notepad-title-input {
+    flex: 1;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-size: 0.92rem;
+    font-weight: 600;
+    outline: none;
+}
+
+.dark-theme .notepad-title-input {
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.notepad-title-input:focus {
+    border-color: var(--accent-color);
+}
+
+.notepad-save-btn {
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent-color);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.notepad-save-btn:hover {
+    transform: translateY(-1px);
+    opacity: 0.92;
+}
+
+.notepad-editor-pane .human-notepad {
+    flex: 1;
+    min-height: 0;
+}
+
+.notepad-files-sidebar {
+    width: 195px;
+    flex-shrink: 0;
+    background: var(--sidebar-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+}
+
+.notepad-sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.notepad-sidebar-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+}
+
+.notepad-new-btn {
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent-color);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.notepad-files-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.notepad-file-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.notepad-file-item:hover {
+    background: var(--card-hover);
+}
+
+.notepad-file-item.active-note {
+    outline: 2px solid var(--accent-color);
+    font-weight: 700;
+}
+
+.notepad-file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.notepad-file-del {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    opacity: 0.6;
+}
+
+.notepad-file-del:hover {
+    color: #ff4d6d;
+    opacity: 1;
+}
+
+.notepad-statusbar {
+    padding: 8px 14px;
+    flex-shrink: 0;
+}

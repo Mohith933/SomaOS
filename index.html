@@ -23,7 +23,7 @@
                 <p id="soma-alert-message">Parameters initialized successfully.</p>
             </div>
             <div class="soma-alert-action-row">
-                <button class="soma-alert-confirm-btn" onclick="closeSomaAlert()">Acknowledge</button>
+                <button class="soma-alert-confirm-btn" onclick="closeSomaAlert()">OK</button>
             </div>
         </div>
     </div>
@@ -146,7 +146,7 @@
             <div class="lock-status-bar"
                 style="position: absolute; top: 20px; right: 30px; display: flex; gap: 15px; font-size: 0.8rem; color:var(--text-color); opacity: 0.9; z-index: 9999;">
                 <i class="fas fa-wifi" id="lock-wifi-icon"></i>
-                <i class="fas fa-battery-three-quarters" id="lock-battery-icon"></i>
+                <span style="display:inline-flex;align-items:center;gap:5px;"><i class="fas fa-battery-three-quarters" id="lock-battery-icon"></i><span id="lock-battery-pct" style="font-size:0.75rem;font-weight:600;"></span></span>
             </div>
 
             <div class="lock-clock-container">
@@ -261,10 +261,13 @@
         <div class="window-action-bar" style="display: flex; justify-content: space-between; align-items: center;">
             <div class="breadcrumbs" id="window-breadcrumbs">My Space</div>
             <div class="gui-explorer-actions" id="explorer-action-buttons"
-                style="display: flex; gap: 4px; background: rgba(0,0,0,0.03); padding: 2px; border-radius: 6px;">
+                style="display: flex; gap: 6px; align-items: center; background: rgba(0,0,0,0.03); padding: 3px 6px; border-radius: 8px;">
+                <button class="gui-action-pill" onclick="guiCreateNewElement('folder')" title="Create New Folder">📁 + Folder</button>
+                <button class="gui-action-pill" onclick="guiCreateNewElement('file')" title="Create New Note">📝 + Note</button>
+
                 <button class="action-bar-btn view-toggle-btn" onclick="openApp('app-terminal')"
                     style="padding: 4px 8px; font-size: 0.8rem; cursor: pointer; border: none; background: transparent; border-radius: 4px; color: var(--text-color);"
-                    title="Detailed List View">
+                    title="Open Terminal">
                     🕊️ CMD
                 </button>
             </div>
@@ -354,26 +357,40 @@
         </div>
     </div>
 
-    <div id="app-notepad" class="window hidden" style="top: 15%; left: 30%; width: 600px; height: 460px;"
+    <div id="app-notepad" class="window hidden" style="top: 15%; left: 26%; width: 700px; height: 480px;"
         onmousedown="focusAppWindow('app-notepad')">
         <div class="window-header" onmousedown="dragStart(event, 'app-notepad')">
             <div class="header-left">
                 <span class="window-dot" style="background: #ffb3c6;"></span>
-                <span>Notepad Editor</span>
+                <span id="notepad-window-title">Notepad</span>
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-notepad')">─</button>
                 <button class="control-btn max-btn" onclick="maximizeApp('app-notepad')">🗖</button>
-                <div class="window-control close-btn" onclick="closeNotepadWithSaveCheck()">✕</div>
+                <button class="control-btn close-btn" onclick="closeNotepadWithSaveCheck()">✕</button>
             </div>
         </div>
-        <div class="window-body-container" style="padding: 10px;">
-            <textarea id="notepad-text-editor" class="human-notepad"
-                placeholder="Write workspace canvas details here..."></textarea>
+        <div class="notepad-main-layout">
+            <div class="notepad-editor-pane">
+                <div class="notepad-title-bar">
+                    <input type="text" id="notepad-title-input" class="notepad-title-input"
+                        placeholder="Note title (e.g. My Ideas)" />
+                    <button class="notepad-save-btn" onclick="saveCurrentNotepadFile()" title="Save Note">💾 Save</button>
+                </div>
+                <textarea id="notepad-text-editor" class="human-notepad"
+                    placeholder="Write your note here..."></textarea>
+            </div>
+            <div class="notepad-files-sidebar">
+                <div class="notepad-sidebar-top">
+                    <span class="notepad-sidebar-label">Files</span>
+                    <button class="notepad-new-btn" onclick="createNewNotepadNote()">+ New</button>
+                </div>
+                <div id="notepad-files-list" class="notepad-files-list"></div>
+            </div>
         </div>
         <div class="notepad-statusbar">
             <span id="notepad-char-count">0 chars | 0 words</span>
-            <span id="notepad-file-status">Unsaved Draft</span>
+            <span id="notepad-file-status">New Note</span>
         </div>
     </div>
 
@@ -422,22 +439,26 @@
         </div>
     </div>
 
-    <!-- 🎯 FIX: Explicit flex height so controls stay pinned and stream resizes cleanly -->
     <div class="camera-body"
-        style="height: calc(100% - 48px); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px; gap: 12px; background:var(--sidebar-bg); box-sizing: border-box; overflow: hidden;">
+        style="height: calc(100% - 48px); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px; gap: 10px; background:var(--sidebar-bg); box-sizing: border-box; overflow: hidden; position: relative;">
         
-        <!-- Camera Stream Viewport (flex: 1; min-height: 0; object-fit: contain) -->
-        <video id="camera-stream-preview" autoplay playsinline
-            style="flex: 1; min-height: 0; width: 100%; height: 100%; background:#000; border-radius: 8px; object-fit: contain; border: 1px solid rgba(255,255,255,0.05);"></video>
+        <div style="position: relative; flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center;">
+            <video id="camera-stream-preview" autoplay playsinline muted
+                style="width: 100%; height: 100%; background:#000; border-radius: 10px; object-fit: contain; border: 1px solid rgba(255,255,255,0.08);"></video>
+            <div id="camera-rec-badge" class="camera-rec-badge hidden">
+                <span class="rec-dot"></span>
+                <span id="camera-rec-timer">00:00</span>
+            </div>
+        </div>
         
-        <!-- Hidden Canvas for Capture -->
         <canvas id="camera-capture-canvas" style="display: none;" width="640" height="480"></canvas>
         
-        <!-- Snap Action Control Footer -->
-        <div style="width: 100%; display: flex; justify-content: center; align-items: center; flex-shrink: 0; padding-top: 4px;">
-            <button onclick="takeCameraSnapshot()"
-                style="background:var(--accent-color); color:var(--text-color); border: none; padding: 10px 20px; font-size: 0.85rem; font-weight: 600; border-radius: 20px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); transition: transform 0.15s ease;"
-                onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+        <div class="camera-controls-bar">
+            <div class="camera-mode-switch">
+                <button id="cam-mode-photo" class="cam-mode-btn active" onclick="setCameraMode('photo')">📸 Photo</button>
+                <button id="cam-mode-video" class="cam-mode-btn" onclick="setCameraMode('video')">🎬 Video</button>
+            </div>
+            <button id="cam-primary-action-btn" onclick="handleCameraPrimaryAction()" class="cam-shutter-btn">
                 📸 Snap Photo
             </button>
         </div>
@@ -535,81 +556,55 @@
     </div>
 </div>
 
-    <div id="app-pictures" class="window hidden" style="width: 520px; height: 380px; top: 15%; left: 25%;">
-        <div class="window-header" onmousedown="dragStart(event, 'app-pictures')">
-            <div class="header-left">
-                <span class="window-dot" style="background-color: var(--accent-color);"></span>
-                <span id="window-title">Photos</span>
-            </div>
-            <div class="window-controls">
-                <button class="control-btn min-btn" onclick="minimizeApp('app-pictures')">─</button>
-                <button class="control-btn close-btn" onclick="closeApp('app-pictures')">✕</button>
-            </div>
+    <!-- 🖼️ SOMA PHOTOS APP (RECENTS + ALL PHOTOS STYLE) -->
+<div id="app-pictures" class="window hidden" style="width: 680px; height: 480px; top: 14%; left: 22%;">
+    <div class="window-header" onmousedown="dragStart(event, 'app-pictures')">
+        <div class="header-left">
+            <span class="window-dot" style="background-color: var(--accent-color);"></span>
+            <span id="photo-header-title">Photos</span>
         </div>
-
-        <div class="window-body"
-            style="background:var(--sidebar-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; height: calc(100% - 93px); box-sizing: border-box; overflow: hidden; position: relative;">
-
-            <div id="photo-gallery-grid" class="gallery-grid-layout">
-                <h3 class="gallery-section-title">Recent Environment Snaps</h3>
-                <div class="gallery-grid-scroll">
-                    <div class="gallery-thumb-card"
-                        onclick="loadSelectedPhotoAsset('https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800')">
-                        <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=150"
-                            alt="Landscape Node">
-                        <span style="color:var(--text-muted)">Valley Matrix</span>
-                    </div>
-                    <div class="gallery-thumb-card"
-                        onclick="loadSelectedPhotoAsset('https://images.unsplash.com/photo-1511556532299-8f662fc26c06?w=800')">
-                        <img src="https://images.unsplash.com/photo-1511556532299-8f662fc26c06?w=150"
-                            alt="Abstract Node">
-                        <span style="color:var(--text-muted)">Vapor Neon</span>
-                    </div>
-                    <div class="gallery-thumb-card"
-                        onclick="loadSelectedPhotoAsset('https://images.unsplash.com/photo-1518770660439-4636190af475?w=800')">
-                        <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?w=150"
-                            alt="Cyber Grid Node">
-                        <span style="color:var(--text-muted)">Hardware Core</span>
-                    </div>
-                    <div class="gallery-thumb-card"
-                        onclick="loadSelectedPhotoAsset('https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800')">
-                        <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=150"
-                            alt="Data Network Node">
-                        <span style="color:var(--text-muted)">Deep Space Link</span>
-                    </div>
-                </div>
-
-                <div id="photo-status-msg" style="margin-top: 15px;">
-                    <span id="manual-trigger" onclick="triggerManualPhotoLoad()"
-                        style="font-size: 0.75rem; color: var(--text-muted); cursor: pointer; text-decoration: underline; opacity: 0.85;">
-                        Import custom network image stream
-                    </span>
-                </div>
-            </div>
-
-            <img id="pic-viewer-render-target" src="" alt="Active View"
-                style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; display: none; transition: transform 0.2s ease;">
-        </div>
-
-        <div class="photo-controls-bar" id="photo-toolbar-matrix"
-            style="background: var(--sidebar-bg);; backdrop-filter: blur(15px); height: 48px; display: none; align-items: center; justify-content: center; gap: 16px; border-top: 1px solid rgba(255,255,255,0.06);">
-            <button class="photo-tool-btn" onclick="adjustPhotoScale(0.1)"
-                style="background: none; border: none; color:var(--text-muted); cursor: pointer; font-size: 0.95rem; padding: 6px 10px;">🔍➕</button>
-            <button class="photo-tool-btn" onclick="adjustPhotoScale(-0.1)"
-                style="background: none; border: none; color:var(--text-muted); cursor: pointer; font-size: 0.95rem; padding: 6px 10px;">🔍➖</button>
-            <button class="photo-tool-btn" onclick="rotatePhotoDeg()"
-                style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.95rem; padding: 6px 10px;">🔄
-                Rotate</button>
-            <button class="photo-tool-btn reset-btn" onclick="resetPhotoViewer()"
-                style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 179, 198, 0.2); border-radius: 8px; color: var(--text-muted); cursor: pointer; font-size: 0.85rem; padding: 6px 12px; font-weight: 500; transition: all 0.2s;">🧹
-                Clear Matrix</button>
+        <div class="window-controls">
+            <button class="control-btn min-btn" onclick="minimizeApp('app-pictures')">─</button>
+            <button class="control-btn max-btn" onclick="maximizeApp('app-pictures')">🗖</button>
+            <button class="control-btn close-btn" onclick="closeApp('app-pictures')">✕</button>
         </div>
     </div>
-    <div id="app-music" class="window hidden" style="top: 20%; left: 25%; width: 340px; height: 380px;">
+
+    <div class="soma-photos-body">
+        <!-- Gallery View: Recents + All Photos -->
+        <div id="photo-gallery-grid" class="soma-photos-gallery">
+            <div class="soma-photos-top-bar">
+                <span class="soma-photos-heading">Recents</span>
+                <button class="soma-photos-mini-btn" onclick="openCameraApp('app-camera')">📸 Open Camera</button>
+            </div>
+            <div id="soma-recents-row" class="soma-photos-row"></div>
+
+            <div class="soma-photos-top-bar" style="margin-top: 18px;">
+                <span id="soma-all-photos-heading" class="soma-photos-heading">All Photos (0)</span>
+            </div>
+            <div id="soma-all-photos-row" class="soma-photos-row"></div>
+        </div>
+
+        <!-- Full Photo Viewer Stage -->
+        <div id="photo-stage-wrapper" class="soma-photos-stage" style="display: none;">
+            <img id="pic-viewer-render-target" src="" alt="Active View" />
+        </div>
+
+        <!-- Bottom Viewer Controls (Only shown when viewing a photo) -->
+        <div id="photo-toolbar-matrix" class="soma-photos-viewer-bar" style="display: none;">
+            <button class="soma-photos-mini-btn" onclick="resetPhotoViewer()">← Back</button>
+            <button class="soma-photos-mini-btn" onclick="adjustPhotoScale(0.15)">🔍+</button>
+            <button class="soma-photos-mini-btn" onclick="adjustPhotoScale(-0.15)">🔍-</button>
+            <button class="soma-photos-mini-btn" onclick="rotatePhotoDeg()">🔄 Rotate</button>
+            <button class="soma-photos-mini-btn" onclick="deleteCurrentViewedPhoto()" style="color: #ff7675;">🗑️ Delete</button>
+        </div>
+    </div>
+</div>
+    <div id="app-music" class="window hidden" style="top: 14%; left: 25%; width: 390px; height: 500px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-music')">
             <div class="header-left">
                 <span class="window-dot" style="background: #a29bfe;"></span>
-                <span>Soma Audio Suite</span>
+                <span>Soma Audio Studio</span>
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-music')">─</button>
@@ -617,24 +612,30 @@
             </div>
         </div>
         <div class="window-body-container audio-player-layout"
-            style="padding: 15px; flex-direction: column; justify-content: space-between;">
-            <div class="audio-track-card" style="text-align: center; margin-top: 10px;">
-                <div class="track-vinyl" id="music-vinyl">🌙</div>
+            style="padding: 14px; flex-direction: column; justify-content: space-between; gap: 10px; height: calc(100% - 54px);">
+            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 8px;">
+                <button id="audio-record-btn" class="soma-photos-mini-btn" onclick="toggleAudioRecording()">🎙️ Record</button>
+                <span id="audio-rec-timer" style="font-family: monospace; font-size: 0.78rem; color: #ff7675; font-weight: 700; display: none;">● 00:00</span>
+            </div>
+            <div class="audio-track-card" style="text-align: center;">
+                <div class="track-vinyl" id="music-vinyl">🎵</div>
                 <div class="track-title" id="music-track-name"
-                    style="font-weight: 700; margin-top: 10px; color: var(--text-color);">Ambient Chill
+                    style="font-weight: 700; margin-top: 8px; color: var(--text-color); font-size: 0.95rem;">No Audio Selected
                 </div>
-                <div class="track-artist" style="font-size: 0.8rem; color: var(--text-muted);">Soma Core Node Node
+                <div id="music-track-subtitle" style="font-size: 0.75rem; color: var(--text-muted);">Add or record audio to play
+                </div>
+                <div id="audio-eq-bars" class="audio-eq-bars">
+                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
                 </div>
             </div>
+            <div id="soma-music-playlist" class="soma-music-playlist"></div>
             <div class="audio-progress-container"
-                style="width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 0 10px;">
-
+                style="width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 0 6px;">
                 <div class="music-time-row"
                     style="display: flex; justify-content: space-between; width: 100%; font-family: monospace; font-size: 0.75rem; color: var(--text-muted, #888);">
                     <span id="music-time-current">00:00</span>
                     <span id="music-time-duration">00:00</span>
                 </div>
-
                 <div style="width: 100%; display: flex; align-items: center;">
                     <input type="range" id="music-progress-slider" min="0" max="100" value="0" step="0.1"
                         oninput="musicSliderUserSeek(this.value)"
@@ -642,23 +643,33 @@
                 </div>
             </div>
             <div class="audio-controls-row"
-                style="display: flex; justify-content: center; gap: 20px; align-items: center; margin-bottom: 10px;">
-                <button class="media-btn" onclick="changeMusicTrack(-1)"
-                    style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-color);">⏮</button>
-                <button class="media-btn main-play" id="music-play-trigger" onclick="toggleMusicPlayback()"
-                    style="background: var(--accent-color); border: none; font-size: 1.4rem; cursor: pointer; color: white; width: 50px; height: 50px; border-radius: 50%;">▶</button>
-                <button class="media-btn" onclick="changeMusicTrack(1)"
-                    style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-color);">⏭</button>
+                style="display: flex; justify-content: space-between; align-items: center; padding: 0 8px; margin-bottom: 4px;">
+                <div style="display: flex; align-items: center; gap: 6px; width: 90px;">
+                    <span style="font-size: 0.85rem;">🔊</span>
+                    <input type="range" id="music-volume-slider" min="0" max="1" step="0.05" value="0.9"
+                        oninput="setMusicVolume(this.value)" style="width: 65px; accent-color: var(--accent-color); cursor: pointer;">
+                </div>
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <button class="media-btn" onclick="changeMusicTrack(-1)"
+                        style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-color);">⏮</button>
+                    <button class="media-btn main-play" id="music-play-trigger" onclick="toggleMusicPlayback()"
+                        style="background: var(--accent-color); border: none; font-size: 1.35rem; cursor: pointer; color: white; width: 46px; height: 46px; border-radius: 50%;">▶</button>
+                    <button class="media-btn" onclick="changeMusicTrack(1)"
+                        style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-color);">⏭</button>
+                </div>
+                <div style="width: 90px; text-align: right;">
+                    <button class="soma-photos-mini-btn" onclick="deleteCurrentAudioTrack()" title="Delete Track" style="padding: 4px 8px;">🗑️</button>
+                </div>
             </div>
         </div>
     </div>
-
-    <div id="app-video" class="window hidden" style="top: 15%; left: 40%; width: 580px; height: 380px;">
+<!-- 🎬 SOMA CINEMA (RECENTS GRID FIRST -> PLAYER & CONTROLS ON CLICK) -->
+<div id="app-video" class="window hidden" style="top: 15%; left: 38%; width: 640px; height: 500px;">
     <!-- Window Header -->
     <div class="window-header" onmousedown="dragStart(event, 'app-video')">
         <div class="header-left">
-            <span class="window-dot" style="background: #fdcb6e;"></span>
-            <span class="header-title">Soma Cinema</span>
+            <span class="window-dot" style="background-color: var(--accent-color);"></span>
+            <span id="video-header-title" class="header-title">Soma Cinema</span>
         </div>
         <div class="window-controls">
             <button class="control-btn min-btn" onclick="minimizeApp('app-video')">─</button>
@@ -668,54 +679,53 @@
     </div>
 
     <!-- Main Container Body -->
-    <div class="window-body-container video-player-layout"
-        style="padding: 0; flex-direction: column; background: var(--card-bg); height: calc(100% - 38px); display: flex; overflow: hidden;">
+    <div class="window-body-container soma-video-body">
 
-        <!-- Video Canvas Box (Flex Grow with Max-Height Boundary) -->
-        <div class="video-display-canvas" id="video-screen"
-            style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; color:var(--text-color); position: relative; overflow: hidden; background:var(--sidebar-bg);">
-
-            <!-- 🎯 FIX: Height & Width both 100% + object-fit contain -->
-            <video id="video-player-render-target"
-                style="width: 100%; height: 100%; object-fit: contain; display: none;"></video>
-
-            <div class="video-overlay-text" id="video-status-msg"
-                style="font-family: sans-serif; font-size: 0.9rem; text-align: center; color:var(--text-muted); position: absolute;">
-                <i class="fas fa-film"
-                    style="font-size: 2.5rem; margin-bottom: 10px; color: #fdcb6e; display: block;"></i>
-                Soma Cinema Ready<br>
-                <span style="font-size: 0.75rem; color: var(--text-muted);">Double-click a video file or load a track</span>
+        <!-- 1. RECENTS VIEW (Shown First) -->
+        <div id="soma-video-recents-view" class="soma-video-recents">
+            <div class="soma-video-recents-header">
+                <span class="soma-video-heading">Recents</span>
+                <button class="soma-video-mini-btn" onclick="openCameraApp('app-camera'); setCameraMode('video');">🎬 Record Video</button>
             </div>
+            <div id="soma-video-recents-grid" class="soma-video-grid"></div>
         </div>
 
-        <!-- Controls Bar Attached at Bottom -->
-        <div class="video-controls-strip"
-            style="background: var(--sidebar-bg); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;">
-
-            <div class="video-time-row"
-                style="display: flex; justify-content: space-between; width: 100%; font-family: monospace; font-size: 0.75rem; color:var(--text-color); padding: 0 2px;">
-                <span id="video-time-current">00:00</span>
-                <span id="video-time-duration">00:00</span>
+        <!-- 2. VIDEO PLAYER VIEW (Hidden Until a Video is Clicked) -->
+        <div id="soma-video-player-view" class="soma-video-player" style="display: none;">
+            <div class="soma-video-top-bar">
+                <button class="soma-video-mini-btn" onclick="backToVideoRecents()">← Recents</button>
+                <span id="soma-video-playing-name" class="soma-video-playing-title"></span>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 15px; width: 100%;">
-                <button class="video-control-btn" id="video-play-btn" onclick="toggleVideoPlayback()"
-                    style="background: none; border: none; color: var(--text-color); font-size: 1rem; cursor: pointer; display: flex; align-items: center;">
-                    <i class="fas fa-play" id="video-play-icon"></i>
-                </button>
+            <div class="soma-video-screen" id="video-screen">
+                <video id="video-player-render-target" playsinline></video>
+            </div>
 
-                <div style="flex-grow: 1; display: flex; align-items: center;">
-                    <input type="range" id="video-progress-slider" min="0" max="100" value="0" step="0.1"
-                        oninput="videoSliderUserSeek(this.value)"
-                        style="width: 100%; cursor: pointer; accent-color: #fdcb6e; height: 5px; border-radius: 3px; background: var(--card-hover);">
+            <div class="soma-video-controls" id="soma-video-controls-bar">
+                <div class="soma-video-time-row">
+                    <span id="video-time-current">00:00</span>
+                    <span id="video-time-duration">00:00</span>
                 </div>
 
-                <button class="video-control-btn" onclick="resetVideoPlayer()"
-                    style="background: none; border: none; color: var(--text-color); font-size: 0.85rem; cursor: pointer; display: flex; align-items: center;">
-                    <i class="fas fa-redo"></i>
-                </button>
+                <div class="soma-video-bar-row">
+                    <button class="soma-video-btn" id="video-play-btn" onclick="toggleVideoPlayback()" title="Play / Pause">
+                        <i class="fas fa-play" id="video-play-icon"></i>
+                    </button>
+
+                    <input type="range" id="video-progress-slider" class="soma-video-slider"
+                        min="0" max="100" value="0" step="0.1" oninput="videoSliderUserSeek(this.value)" />
+
+                    <button class="soma-video-btn" onclick="toggleSomaVideoMute()" id="video-mute-btn" title="Mute / Unmute">
+                        <i class="fas fa-volume-up" id="video-mute-icon"></i>
+                    </button>
+
+                    <button class="soma-video-btn" onclick="resetVideoPlayer()" title="Restart">
+                        <i class="fas fa-redo"></i>
+                    </button>
+                </div>
             </div>
         </div>
+
     </div>
 </div>
 
@@ -779,25 +789,15 @@
                     <h3 style="margin-top:0; margin-bottom:18px; font-weight: 600; color:var(--text-muted)">Look & Feel
                     </h3>
 
-                    <label
-                        style="display:block; margin-bottom:10px; font-size:0.85rem; font-weight:600; color:var(--text-muted);">Choose
-                        Desktop Wallpaper</label>
+                    <label style="display:block; margin-bottom:10px; font-size:0.85rem; font-weight:600; color:var(--text-muted);">Choose Wallpaper (Home &amp; Lock Screen)</label>
                     <div class="wallpaper-presets"
-                        style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px;">
-                        <div class="wp-card"
-                            onclick="changeWallpaper('linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)')"
-                            style="height:55px; background:linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); border-radius:8px; cursor:pointer; border:2px solid transparent; transition: transform 0.2s;"
-                            title="Soft Ice">
-                        </div>
-                        <div class="wp-card"
-                            onclick="changeWallpaper('linear-gradient(135deg, #ffdee9 0%, #b5fffc 100%)')"
-                            style="height:55px; background:linear-gradient(135deg, #ffdee9 0%, #b5fffc 100%); border-radius:8px; cursor:pointer; border:2px solid transparent; transition: transform 0.2s;"
-                            title="Sunset Pastel">
-                        </div>
-                        <div class="wp-card" onclick="changeWallpaper('#1e1e24')"
-                            style="height:55px; background:#1e1e24; border-radius:8px; cursor:pointer; border:2px solid transparent; transition: transform 0.2s;"
-                            title="Midnight Black">
-                        </div>
+                        style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px;">
+                        <div class="wp-card wp-hd-1" onclick="selectPresetWallpaper('hd-aurora', this)" title="Aurora Borealis 4K"><span>Aurora</span></div>
+                        <div class="wp-card wp-hd-2" onclick="selectPresetWallpaper('hd-nebula', this)" title="Cosmic Nebula 4K"><span>Nebula</span></div>
+                        <div class="wp-card wp-hd-3" onclick="selectPresetWallpaper('hd-kyoto', this)" title="Kyoto Blossom 4K"><span>Blossom</span></div>
+                        <div class="wp-card wp-hd-4" onclick="selectPresetWallpaper('hd-ocean', this)" title="Deep Ocean Glass"><span>Ocean</span></div>
+                        <div class="wp-card wp-hd-5" onclick="selectPresetWallpaper('hd-sunset', this)" title="Warm Horizon"><span>Horizon</span></div>
+                        <div class="wp-card wp-hd-6" onclick="selectPresetWallpaper('hd-obsidian', this)" title="Obsidian Studio"><span>Obsidian</span></div>
                     </div>
 
                     <label
@@ -974,6 +974,15 @@
         <div class="quick-chips">
             <button class="chip" onclick="processVoiceCommand('open notepad')">📝 Open Note</button>
             <button class="chip" onclick="processVoiceCommand('open terminal')">🕊️ Terminal</button>
+            <button class="chip" onclick="processVoiceCommand('battery status')">🔋 Battery</button>
+            <button class="chip" onclick="processVoiceCommand('what time is it')">⏱️ Time</button>
+        </div>
+
+        <!-- Type Command Fallback -->
+        <div class="voice-text-row">
+            <input type="text" id="voice-text-input" placeholder="Or type a command (e.g. open paint)..."
+                onkeydown="if(event.key==='Enter') submitVoiceTextCommand()">
+            <button class="voice-send-btn" onclick="submitVoiceTextCommand()">➔</button>
         </div>
 
         <!-- Control Action Footer -->
@@ -1399,7 +1408,7 @@
 
             <!-- Speed Dial Quick Links -->
             <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
-                <button class="bookmark-chip" onclick="openBookmark('https://en.wikipedia.org')">🌐 Wikipedia</button>
+                <button class="bookmark-chip" onclick="openBookmark('https://en.m.wikipedia.org')">🌐 Wikipedia</button>
                 <button class="bookmark-chip" onclick="openBookmark('https://archive.org')">🏛️ Internet Archive</button>
                 <button class="bookmark-chip" onclick="openBookmark('https://html5games.com')">🕹️ Web Games</button>
             </div>
@@ -1407,6 +1416,43 @@
 
         <!-- External Web View Iframe (Hidden by default when on Home Page) -->
         <iframe id="soma-iframe" class="hidden" style="width: 100%; height: 100%; border: none; background: #ffffff;"></iframe>
+    </div>
+</div>
+
+<!-- 🥽 SOMA VR PORTAL GATEWAY -->
+<div id="app-vr" class="window hidden" style="top: 15%; left: 30%; width: 520px; height: 380px;">
+    <!-- Window Header -->
+    <div class="window-header" onmousedown="dragStart(event, 'app-vr')">
+        <div class="header-left">
+            <span class="window-dot" style="background: #a855f7;"></span>
+            <span style="font-weight: 600;">Soma VR Portal</span>
+        </div>
+        <div class="window-controls">
+            <button class="control-btn min-btn" onclick="minimizeApp('app-vr')">─</button>
+            <button class="control-btn close-btn" onclick="closeApp('app-vr')">✕</button>
+        </div>
+    </div>
+
+    <!-- Portal Gateway Body -->
+    <div class="window-body-container" style="padding: 30px; background: radial-gradient(circle at center, #1e1b4b 0%, #030712 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; height: calc(100% - 38px); text-align: center; box-sizing: border-box; gap: 16px;">
+        
+        <!-- Big Glowing VR Icon -->
+        <div style="font-size: 64px; filter: drop-shadow(0 0 25px rgba(168, 85, 247, 0.8)); animation: floatNode 3s ease-in-out infinite;">
+            🥽
+        </div>
+
+        <!-- Title & Description -->
+        <div>
+            <h3 style="color: #f3e8ff; margin: 0 0 6px 0; font-size: 1.2rem; font-weight: 700;">Soma Spatial Computing</h3>
+            <p style="color: #cbd5e1; font-size: 0.8rem; margin: 0; opacity: 0.9;">Real feel custom VR spatial computing v1</p>
+        </div>
+
+        <!-- Launch Button Routing to Separate Soma VR OS -->
+        <div style="margin-top: 10px;">
+            <a href="Soma VR.html" style="background: linear-gradient(135deg, #a855f7, #6366f1); color: white; border: none; padding: 12px 28px; font-size: 0.85rem; font-weight: 700; border-radius: 25px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(168,85,247,0.4); transition: transform 0.2s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                🚀 Launch Soma VR OS
+            </a>
+        </div>
     </div>
 </div>
 
@@ -1459,15 +1505,41 @@
         <div class="taskbar-right">
             <button id="theme-toggle" onclick="toggleTheme()">🌓 Theme</button>
             <div class="hardware-status"
-                style="display: flex; gap: 12px; font-size: 0.8rem; color: var(--text-color); margin-right: 5px; cursor: pointer;">
-                <i class="fas fa-wifi" id="sys-wifi" title="Wi-Fi: Connected"></i>
-                <i class="fas fa-volume-up" id="sys-sound" title="Sound: 70%"></i> <!-- New Sound Icon -->
-                <i class="fas fa-battery-three-quarters" id="sys-battery" title="Battery: 85% Remaining"></i>
+                style="display: flex; align-items: center; gap: 12px; font-size: 0.8rem; color: var(--text-color); margin-right: 5px; cursor: pointer;">
+                <i class="fas fa-wifi" id="sys-wifi" title="Checking network..."></i>
+                <i class="fas fa-volume-up" id="sys-sound" title="Sound: Active"></i>
+                <span style="display: inline-flex; align-items: center; gap: 5px;">
+                    <i class="fas fa-battery-three-quarters" id="sys-battery" title="Checking battery..."></i>
+                    <span id="sys-battery-pct" style="font-size: 0.75rem; font-weight: 600;"></span>
+                </span>
             </div>
             <div id="digital-clock">00:00</div>
         </div>
     </div>
 
+    </div>
+
+
+    <!-- 📑 SIMPLE RIGHT-CLICK CONTEXT MENU -->
+    <div id="soma-context-menu" class="context-menu hidden">
+        <div id="ctx-item-group" class="hidden">
+            <div class="menu-item bold-item" onclick="ctxOpenSelected()">
+                <span class="menu-icon">📂</span> Open
+            </div>
+            <div class="menu-item" id="ctx-delete-btn" onclick="ctxDeleteSelected()" style="color: #ff7675;">
+                <span class="menu-icon">🗑️</span> Delete
+            </div>
+            <hr class="menu-divider">
+        </div>
+        <div class="menu-item" onclick="ctxRefresh()">
+            <span class="menu-icon">🔄</span> Refresh
+        </div>
+        <div class="menu-item" onclick="ctxNewFolder()">
+            <span class="menu-icon">📁</span> New Folder
+        </div>
+        <div class="menu-item" onclick="ctxToggleTheme()">
+            <span class="menu-icon">🌓</span> Switch Theme
+        </div>
     </div>
 
     <script src="script.js"></script>

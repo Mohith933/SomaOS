@@ -143,47 +143,103 @@ function updateSystemClocks() {
         document.getElementById('app-clock-date').innerText = now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
     }
 }
-/* --- ⏱️ SOMA WORLD CLOCK ENGINE --- */
+/* --- ⏱️ SOMA WORLD CLOCK + STOPWATCH ENGINE --- */
+function getZoneHourOffset(now, timeZone) {
+    const localStr = now.toLocaleString('en-US');
+    const zoneStr = now.toLocaleString('en-US', { timeZone });
+    const diffHrs = Math.round(((new Date(zoneStr) - new Date(localStr)) / 3600000) * 2) / 2;
+    if (diffHrs === 0) return 'Same';
+    return diffHrs > 0 ? `+${diffHrs}h` : `${diffHrs}h`;
+}
+
+function getZoneDayNight(now, timeZone) {
+    const hr = parseInt(now.toLocaleTimeString('en-US', { timeZone, hour: '2-digit', hour12: false }), 10);
+    return (hr >= 6 && hr < 18) ? '☀️' : '🌙';
+}
+
 function updateSomaWorldClock() {
     const now = new Date();
-
-    // 1. Local Time & Date
     const localTimeStr = now.toLocaleTimeString('en-US', { hour12: false });
     const localDateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
     const localDisplay = document.getElementById('app-clock-display');
     const localDate = document.getElementById('app-clock-date');
+    const localDn = document.getElementById('clock-local-daynight');
 
     if (localDisplay) localDisplay.innerText = localTimeStr;
     if (localDate) localDate.innerText = localDateStr;
+    if (localDn) {
+        const h = now.getHours();
+        localDn.innerText = (h >= 6 && h < 18) ? '☀️ Day' : '🌙 Night';
+    }
 
-    // Helper to format world time & day difference
-    const formatZoneTime = (timeZone) => {
-        const time = now.toLocaleTimeString('en-US', { timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-        const date = now.toLocaleDateString('en-US', { timeZone, weekday: 'short', month: 'numeric', day: 'numeric' });
-        return { time, date };
-    };
+    const zones = [
+        { key: 'usa', tz: 'America/New_York' },
+        { key: 'uk', tz: 'Europe/London' },
+        { key: 'japan', tz: 'Asia/Tokyo' },
+        { key: 'china', tz: 'Asia/Shanghai' }
+    ];
 
-    // 2. USA (New York)
-    const usa = formatZoneTime('America/New_York');
-    const usaClock = document.getElementById('clock-usa');
-    const usaDate = document.getElementById('date-usa');
-    if (usaClock) usaClock.innerText = usa.time;
-    if (usaDate) usaDate.innerText = usa.date;
+    zones.forEach(z => {
+        const tEl = document.getElementById(`clock-${z.key}`);
+        const dEl = document.getElementById(`date-${z.key}`);
+        const oEl = document.getElementById(`off-${z.key}`);
+        const dnEl = document.getElementById(`dn-${z.key}`);
+        if (tEl) tEl.innerText = now.toLocaleTimeString('en-US', { timeZone: z.tz, hour: '2-digit', minute: '2-digit', hour12: false });
+        if (dEl) dEl.innerText = now.toLocaleDateString('en-US', { timeZone: z.tz, weekday: 'short', day: 'numeric', month: 'short' });
+        if (oEl) oEl.innerText = getZoneHourOffset(now, z.tz);
+        if (dnEl) dnEl.innerText = getZoneDayNight(now, z.tz);
+    });
+}
 
-    // 3. Japan (Tokyo)
-    const japan = formatZoneTime('Asia/Tokyo');
-    const japanClock = document.getElementById('clock-japan');
-    const japanDate = document.getElementById('date-japan');
-    if (japanClock) japanClock.innerText = japan.time;
-    if (japanDate) japanDate.innerText = japan.date;
+function switchClockTab(tab) {
+    const worldBtn = document.getElementById('clock-tab-btn-world');
+    const swBtn = document.getElementById('clock-tab-btn-stopwatch');
+    const worldPanel = document.getElementById('clock-panel-world');
+    const swPanel = document.getElementById('clock-panel-stopwatch');
 
-    // 4. China (Beijing)
-    const china = formatZoneTime('Asia/Shanghai');
-    const chinaClock = document.getElementById('clock-china');
-    const chinaDate = document.getElementById('date-china');
-    if (chinaClock) chinaClock.innerText = china.time;
-    if (chinaDate) chinaDate.innerText = china.date;
+    if (worldBtn) worldBtn.classList.toggle('active', tab === 'world');
+    if (swBtn) swBtn.classList.toggle('active', tab === 'stopwatch');
+    if (worldPanel) worldPanel.classList.toggle('hidden', tab !== 'world');
+    if (swPanel) swPanel.classList.toggle('hidden', tab !== 'stopwatch');
+}
+
+let swTimerId = null;
+let swTenths = 0;
+
+function renderSomaStopwatch() {
+    const el = document.getElementById('soma-sw-display');
+    if (!el) return;
+    const mins = Math.floor(swTenths / 600);
+    const secs = Math.floor((swTenths % 600) / 10);
+    const tenths = swTenths % 10;
+    el.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
+function toggleSomaStopwatch() {
+    const btn = document.getElementById('soma-sw-toggle');
+    if (swTimerId) {
+        clearInterval(swTimerId);
+        swTimerId = null;
+        if (btn) btn.innerText = '▶ Resume';
+    } else {
+        swTimerId = setInterval(() => {
+            swTenths++;
+            renderSomaStopwatch();
+        }, 100);
+        if (btn) btn.innerText = '⏸ Pause';
+    }
+}
+
+function resetSomaStopwatch() {
+    if (swTimerId) {
+        clearInterval(swTimerId);
+        swTimerId = null;
+    }
+    swTenths = 0;
+    renderSomaStopwatch();
+    const btn = document.getElementById('soma-sw-toggle');
+    if (btn) btn.innerText = '▶ Start';
 }
 
 // Start World Clock interval (updates every 1 second)
@@ -323,9 +379,12 @@ function dragEnd() {
 function openApp(windowId) {
     const winEl = document.getElementById(windowId);
     if (!winEl) return;
+    const wasHidden = winEl.classList.contains('hidden');
     winEl.classList.remove('hidden');
     winEl.classList.remove('minimized');
-    winEl.classList.remove('maximized');
+    if (wasHidden) {
+        winEl.classList.remove('maximized', 'snap-left', 'snap-right');
+    }
     focusAppWindow(windowId);
     playSound('click');
     
@@ -389,15 +448,58 @@ function minimizeApp(windowId) {
     renderTaskbarTrays();
 }
 
+function clearWindowSnapClasses(winEl) {
+    if (!winEl) return;
+    winEl.classList.remove('maximized', 'snap-left', 'snap-right');
+}
+
+function resetWindowDragOffset(winEl) {
+    if (!winEl) return;
+    winEl.setAttribute('data-soma-x', '0');
+    winEl.setAttribute('data-soma-y', '0');
+    winEl.style.transform = 'translate3d(0px, 0px, 0px)';
+}
+
+function snapWindowLeft(windowId) {
+    const winEl = document.getElementById(windowId);
+    if (!winEl) return;
+    winEl.classList.remove('hidden', 'minimized', 'minimized-state', 'maximized', 'snap-right');
+    winEl.classList.add('snap-left');
+    resetWindowDragOffset(winEl);
+    focusAppWindow(windowId);
+    playSound('click');
+    if (windowId === 'app-paint') {
+        setTimeout(() => { if (typeof initPaint === 'function') initPaint(); }, 340);
+    }
+    renderTaskbarTrays();
+}
+
+function snapWindowRight(windowId) {
+    const winEl = document.getElementById(windowId);
+    if (!winEl) return;
+    winEl.classList.remove('hidden', 'minimized', 'minimized-state', 'maximized', 'snap-left');
+    winEl.classList.add('snap-right');
+    resetWindowDragOffset(winEl);
+    focusAppWindow(windowId);
+    playSound('click');
+    if (windowId === 'app-paint') {
+        setTimeout(() => { if (typeof initPaint === 'function') initPaint(); }, 340);
+    }
+    renderTaskbarTrays();
+}
+
 function maximizeApp(windowId){
     const winEl = document.getElementById(windowId);
     if (!winEl) return;
     playSound('click');
+    winEl.classList.remove('snap-left', 'snap-right');
     if (winEl.classList.contains('maximized')) {
         winEl.classList.remove('maximized');
     } else {
-        winEl.classList.add('maximized');  
+        winEl.classList.add('maximized');
+        resetWindowDragOffset(winEl);
     }
+    focusAppWindow(windowId);
     if (windowId === 'app-paint') {
         setTimeout(() => { if (typeof initPaint === 'function') initPaint(); }, 340);
     }
@@ -1072,7 +1174,7 @@ function renderTaskbarTrays() {
         'app-chess'  : '♟️',
         'app-word'   :'📝',
         'app-soma-store' : '🛍️',
-        'app-voice':'🎙️',
+        'app-soma-ai': '🌙',
         'app-browser':'🌐',
     };
     
@@ -2557,16 +2659,17 @@ let chosenSetupAvatar = "🌸";
     // Read local cache to discover if this system container is initialized
     const profileSaved = localStorage.getItem('soma_profile_established');
     
-    if (profileSaved === 'true') {
-        // User has already set up their profile: Skip BIOS and Setup, go to Lock Screen
-        document.getElementById('bios-screen').style.display = 'none';
+    if (profileSaved === 'true' || localStorage.getItem('soma_identity_configured') === 'true') {
         applySavedProfileCredentials();
-        
         const authLayer = document.getElementById('system-auth-layer');
-        authLayer.classList.remove('hidden-auth');
+        if (authLayer) authLayer.classList.remove('hidden-auth');
     } else {
-        // Fresh execution: Boot into the fully automated BIOS Terminal Pipeline Sequence
-        executeBiosSequencePipeline();
+        const wizard = document.getElementById('setup-wizard-screen');
+        if (wizard) {
+            wizard.style.display = 'flex';
+            wizard.classList.remove('wizard-hidden');
+            wizard.style.opacity = '1';
+        }
     }
     
     // Bind click/press triggers securely onto the lock screen
@@ -2580,39 +2683,6 @@ let chosenSetupAvatar = "🌸";
 // ==========================================
 // 💻 STAGE 1: SYSTEM BIOS LOG INTERFACES
 // ==========================================
-function executeBiosSequencePipeline() {
-    const logOut = document.getElementById('bios-log-output');
-    const biosLines = [
-        "Checking volatile core registers... OK [16384MB RAM loaded]",
-    "Mapping Virtual File System nodes (VFS)...",
-    "Binding kernel event hooks to 'hridaya-os CLI' module...",
-    "Synchronizing hardware environment parameters...",
-    "Identity status mismatch: Unregistered User Node discovered.",
-    "Redirecting pipeline stream to System Setup Wizard..."
-    ];
-    
-    let currentLine = 0;
-    
-    function printNextBiosLine() {
-        if (currentLine < biosLines.length) {
-            logOut.insertAdjacentHTML('beforeend', `<div>${biosLines[currentLine]}</div>`);
-            currentLine++;
-            setTimeout(printNextBiosLine, 400); // Speed line tickers
-        } else {
-            // BIOS cycle successfully finished. Shift display layers over onto Stage 2 Setup Wizard
-            setTimeout(() => {
-                document.getElementById('bios-screen').style.opacity = '0';
-                setTimeout(() => {
-                    document.getElementById('bios-screen').style.display = 'none';
-                    document.getElementById('setup-wizard-screen').classList.remove('wizard-hidden');
-                }, 600);
-            }, 800);
-        }
-    }
-    
-    setTimeout(printNextBiosLine, 500);
-}
-
 // ==========================================
 // 🌸 STAGE 2: IDENTITY SIGNUP CONTROLS (OOBE)
 // ==========================================
@@ -2775,8 +2845,6 @@ function updateSystemInterfaceIdentityLabels(targetNameString) {
 // 🔒 SECURE BOOT ROUTER (PREVENTS SETUP SHOWING AGAIN)
 // ============================================================================
     // Structural Guard: Keep old legacy BIOS screens completely disabled
-    const archaicLegacyBiosView = document.getElementById('bios-screen');
-    if (archaicLegacyBiosView) archaicLegacyBiosView.style.display = 'none';
 
     const currentProfileSystemConfigurationCheck = localStorage.getItem('soma_identity_configured');
     const operatingSystemWizardContainer = document.getElementById('setup-wizard-screen');
@@ -3058,62 +3126,127 @@ function clearActiveContextSelections() {
  */
 
 
-// 📅 SOMA CALENDAR APPLICATION MATRIX OBJECTS
+// 📅 SOMA CALENDAR + EVENTS (Saved in localStorage)
 let calendarActiveDateInstance = new Date();
+let selectedCalendarDateKey = formatCalendarDateKey(new Date());
+let somaCalendarEvents = JSON.parse(localStorage.getItem('soma_calendar_events_v1') || '{}');
 
-/**
- * Initializes and builds out the custom date calendar system grid layer
- */
+function formatCalendarDateKey(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function saveSomaCalendarEvents() {
+    localStorage.setItem('soma_calendar_events_v1', JSON.stringify(somaCalendarEvents));
+}
+
 function initSomaCalendar() {
     const monthTitle = document.getElementById('cal-month-title');
     const daysGrid = document.getElementById('cal-days-grid');
     if (!daysGrid || !monthTitle) return;
 
-    daysGrid.innerHTML = ''; // Wipe grid structure clean
+    daysGrid.innerHTML = '';
 
     const year = calendarActiveDateInstance.getFullYear();
     const month = calendarActiveDateInstance.getMonth();
-
-    // 1. Render Current Month Header String Title Text
     const monthsArray = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     monthTitle.innerText = `${monthsArray[month]} ${year}`;
 
-    // 2. Discover First Weekday Column Offset Index and Max Days Total Range Counts
     const firstDayIndexOffset = new Date(year, month, 1).getDay();
     const totalDaysInMonthCount = new Date(year, month + 1, 0).getDate();
 
-    // 3. Render Empty Padding Cells for preceding calendar week column rows
     for (let i = 0; i < firstDayIndexOffset; i++) {
         daysGrid.insertAdjacentHTML('beforeend', `<div class="calendar-day-node empty-slot"></div>`);
     }
 
-    // 4. Populate Live Day Block Cards Element Cells
-    const systemRealDateToday = new Date();
-    
+    const todayKey = formatCalendarDateKey(new Date());
+
     for (let dayNum = 1; dayNum <= totalDaysInMonthCount; dayNum++) {
-        let specializedCssClasses = "calendar-day-node";
-        
-        // Match validation logic flags highlighting today's absolute calendar spot
-        if (dayNum === systemRealDateToday.getDate() && 
-            month === systemRealDateToday.getMonth() && 
-            year === systemRealDateToday.getFullYear()) {
-            specializedCssClasses += " current-today";
-        }
+        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+        const classes = ['calendar-day-node'];
+        if (key === todayKey) classes.push('current-today');
+        if (key === selectedCalendarDateKey) classes.push('selected-day');
+
+        const hasEvents = Array.isArray(somaCalendarEvents[key]) && somaCalendarEvents[key].length > 0;
+        const dotHtml = hasEvents ? '<span class="cal-event-dot"></span>' : '';
 
         daysGrid.insertAdjacentHTML('beforeend', `
-            <div class="${specializedCssClasses}" onclick="somaAlert('Calendar', 'Selected date: ${month+1}/${dayNum}/${year}', '📅')">
-                ${dayNum}
+            <div class="${classes.join(' ')}" onclick="selectSomaCalendarDate('${key}')">
+                ${dayNum}${dotHtml}
             </div>
         `);
     }
+
+    renderSelectedCalendarEvents();
 }
 
-/**
- * Shifts the month window back or forward across timeline registers
- */
+function selectSomaCalendarDate(dateKey) {
+    selectedCalendarDateKey = dateKey;
+    initSomaCalendar();
+}
+
+function jumpSomaCalToday() {
+    const today = new Date();
+    calendarActiveDateInstance = new Date(today.getFullYear(), today.getMonth(), 1);
+    selectedCalendarDateKey = formatCalendarDateKey(today);
+    initSomaCalendar();
+}
+
 function shiftSomaMonth(directionModifier) {
     calendarActiveDateInstance.setMonth(calendarActiveDateInstance.getMonth() + directionModifier);
-    initSomaCalendar(); // Re-render target parameters
+    initSomaCalendar();
+}
+
+function renderSelectedCalendarEvents() {
+    const labelEl = document.getElementById('cal-selected-date-label');
+    const listEl = document.getElementById('cal-events-list');
+    if (!listEl) return;
+
+    const todayKey = formatCalendarDateKey(new Date());
+    if (labelEl) {
+        labelEl.innerText = selectedCalendarDateKey === todayKey
+            ? `Today's Events (${selectedCalendarDateKey})`
+            : `Events on ${selectedCalendarDateKey}`;
+    }
+
+    const events = somaCalendarEvents[selectedCalendarDateKey] || [];
+    if (events.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;font-size:0.75rem;color:var(--text-muted);padding:10px;">No events for this day</div>`;
+        return;
+    }
+
+    listEl.innerHTML = events.map((ev, idx) => `
+        <div class="soma-cal-event-item">
+            <span>📌 ${ev}</span>
+            <button class="soma-cal-event-del" title="Delete" onclick="deleteSomaCalendarEvent(${idx})">✕</button>
+        </div>
+    `).join('');
+}
+
+function addSomaCalendarEvent() {
+    const input = document.getElementById('cal-event-input');
+    if (!input || !input.value.trim()) return;
+
+    if (!somaCalendarEvents[selectedCalendarDateKey]) {
+        somaCalendarEvents[selectedCalendarDateKey] = [];
+    }
+    somaCalendarEvents[selectedCalendarDateKey].push(input.value.trim());
+    input.value = '';
+    saveSomaCalendarEvents();
+    initSomaCalendar();
+    if (typeof playSound === 'function') playSound('click');
+}
+
+function deleteSomaCalendarEvent(idx) {
+    if (!somaCalendarEvents[selectedCalendarDateKey]) return;
+    somaCalendarEvents[selectedCalendarDateKey].splice(idx, 1);
+    if (somaCalendarEvents[selectedCalendarDateKey].length === 0) {
+        delete somaCalendarEvents[selectedCalendarDateKey];
+    }
+    saveSomaCalendarEvents();
+    initSomaCalendar();
 }
 
 /* ===================================================
@@ -3847,97 +3980,139 @@ function checkInstalledApps() {
     
 }
 
-function uninstallAppFromDesktop(appKey) {
-    launchSomaStoreApp(appKey); // Triggers the uninstall confirmation flow directly
+const somaAppNames = {
+    chess: '2D Neon Chess',
+    word: 'Soma Word Pro',
+    pomodoro: 'Focus Timer',
+    breathe: 'Soma Breathe'
+};
+
+const somaStoreDetails = {
+    chess: {
+        icon: '♟️',
+        title: '2D Neon Chess',
+        desc: 'Play classic chess on a crisp neon board with automatic local match saving.',
+        uses: ['2-player turn-based play', 'Auto-saves board state in localStorage', 'One-click Reset Matrix']
+    },
+    word: {
+        icon: '📝',
+        title: 'Soma Word Pro',
+        desc: 'Clean document writer with formatting tools, auto-save, and .txt export.',
+        uses: ['Bold, Italic, Underline, Headings & Bullet Lists', 'Live word & character count', 'Auto-saves locally + Export .txt']
+    },
+    pomodoro: {
+        icon: '⏱️',
+        title: 'Focus Timer',
+        desc: 'Simple Pomodoro timer with an animated progress ring to stay focused.',
+        uses: ['Focus (25m), Short Break (5m), Long Break (15m)', 'Daily completed sessions counter', 'Smooth circular SVG timer ring']
+    },
+    breathe: {
+        icon: '🧘',
+        title: 'Soma Breathe',
+        desc: 'Calm guided breathing visualizer to relax and reset your mind.',
+        uses: ['Box Breathing (4-4-4-4)', 'Relax Breathing (4-7-8)', 'Live cycle counter & smooth orb animation']
+    }
+};
+
+function openSomaStoreDetail(appKey) {
+    const info = somaStoreDetails[appKey];
+    const overlay = document.getElementById('store-modal-overlay');
+    if (!info || !overlay) return;
+
+    document.getElementById('store-modal-icon').innerText = info.icon;
+    document.getElementById('store-modal-title').innerText = info.title;
+    document.getElementById('store-modal-desc').innerText = info.desc;
+
+    const usesEl = document.getElementById('store-modal-uses');
+    if (usesEl) {
+        usesEl.innerHTML = info.uses.map(u => `<li>${u}</li>`).join('');
+    }
+
+    const launchBtn = document.getElementById('store-modal-launch-btn');
+    if (launchBtn) {
+        const isInstalled = localStorage.getItem(`soma_app_${appKey}_installed`) === 'true';
+        launchBtn.innerText = isInstalled ? 'Open App' : 'Install & Open';
+        launchBtn.onclick = () => {
+            closeSomaStoreModal();
+            if (isInstalled) {
+                openApp(`app-${appKey}`);
+            } else {
+                launchSomaStoreApp(appKey);
+            }
+        };
+    }
+
+    overlay.style.display = 'flex';
 }
 
-// Unified Store Launcher, Installer & Uninstaller
+function closeSomaStoreModal() {
+    const overlay = document.getElementById('store-modal-overlay');
+    if (overlay) overlay.style.display = 'none';
+}
+
+function uninstallAppFromDesktop(appKey) {
+    launchSomaStoreApp(appKey);
+}
+
 function launchSomaStoreApp(appKey) {
     const isInstalled = localStorage.getItem(`soma_app_${appKey}_installed`) === 'true';
     const btn = document.getElementById(`store-btn-${appKey}`);
     const appName = somaAppNames[appKey] || 'App';
 
     if (!isInstalled) {
-        // --- 1. INSTALLATION FLOW ---
         if (btn) {
-            btn.innerText = "Installing...";
+            btn.innerText = 'Installing...';
             btn.disabled = true;
-            btn.style.opacity = "0.7";
+            btn.style.opacity = '0.75';
         }
 
         setTimeout(() => {
-            // Save state in LocalStorage
             localStorage.setItem(`soma_app_${appKey}_installed`, 'true');
 
-            // Render Desktop Icon & Open App dynamically
-            if (appKey === 'word') {
-                renderDesktopIcon('app-word', 'icon-desktop-word', '📝', 'Soma Word');
-            } else if (appKey === 'chess') {
-                renderDesktopIcon('app-chess', 'icon-desktop-chess', '♟️', 'Neon Chess');
-            } else if (appKey === 'pomodoro') {
-                renderDesktopIcon('app-pomodoro', 'icon-desktop-pomodoro', '⏱️', 'Focus Timer');
-            } else if (appKey === 'breathe') {
-                renderDesktopIcon('app-breathe', 'icon-desktop-breathe', '🧘', 'Soma Breathe');
-            }
+            if (appKey === 'word') renderDesktopIcon('app-word', 'icon-desktop-word', '📝', 'Soma Word');
+            else if (appKey === 'chess') renderDesktopIcon('app-chess', 'icon-desktop-chess', '♟️', 'Neon Chess');
+            else if (appKey === 'pomodoro') renderDesktopIcon('app-pomodoro', 'icon-desktop-pomodoro', '⏱️', 'Focus Timer');
+            else if (appKey === 'breathe') renderDesktopIcon('app-breathe', 'icon-desktop-breathe', '🧘', 'Soma Breathe');
 
-            openApp(`app-${appKey}`);
             updateStoreButtonState(appKey, 'Uninstall');
-        }, 1500); // 1.5s mock install time
-
+            openApp(`app-${appKey}`);
+            if (typeof playSound === 'function') playSound('click');
+        }, 450);
     } else {
-        // --- 2. UNINSTALLATION FLOW ---
         const confirmUninstall = confirm(`Do you want to uninstall ${appName}?`);
-
         if (confirmUninstall) {
-            // Remove from LocalStorage
             localStorage.removeItem(`soma_app_${appKey}_installed`);
-
-            // Optional app-specific cleanup
             if (appKey === 'chess') localStorage.removeItem('soma_chess_board_state');
-
-            // Close window if open
             closeApp(`app-${appKey}`);
-
-            // Remove Desktop Icon
             removeDesktopIcon(`icon-desktop-${appKey}`);
-
-            // Reset Store Button
             updateStoreButtonState(appKey, 'Get / Install');
         }
     }
 }
 
-// Helper to remove icon from Desktop Grid
 function removeDesktopIcon(iconId) {
     const icon = document.getElementById(iconId);
-    if (icon) {
-        icon.remove();
-    }
+    if (icon) icon.remove();
 }
 
-// Helper for Button Labels & Styles
 function updateStoreButtonState(appKey, text) {
     const btn = document.getElementById(`store-btn-${appKey}`);
     if (!btn) return;
 
-    btn.innerText = text;
     btn.disabled = false;
-    btn.style.opacity = "1";
+    btn.style.opacity = '1';
 
-    // Style button according to status (Red for Uninstall on hover/active state)
     if (text === 'Installed' || text === 'Uninstall') {
-        btn.style.background = "#ff7675"; // Coral Red for uninstall
-        btn.innerText = "Uninstall";
+        btn.style.background = '#ff7675';
+        btn.innerText = 'Uninstall';
     } else {
-        btn.style.background = "#6c5ce7"; // Purple for install
-        btn.innerText = "Get / Install";
+        btn.style.background = '#6c5ce7';
+        btn.innerText = 'Get / Install';
     }
 }
 
-// Reusable Desktop Icon Renderer
 function renderDesktopIcon(appId, iconId, emoji, label) {
-    if (document.getElementById(iconId)) return; // Prevent duplicate icons
-
+    if (document.getElementById(iconId)) return;
     const grid = document.querySelector('.icon-grid');
     if (!grid) return;
 
@@ -3951,13 +4126,6 @@ function renderDesktopIcon(appId, iconId, emoji, label) {
     `;
     grid.appendChild(iconDiv);
 }
-
-// Helper for Store UI buttons
-function updateStoreButtonState(appKey, text) {
-    const btn = document.getElementById(`store-btn-${appKey}`);
-    if (btn) btn.innerText = text;
-}
-
 
 /* ===================================================
    ♟️ 2D NEON CHESS ENGINE LOGIC
@@ -4075,286 +4243,790 @@ function resetChessGame() {
 }
 
 /* ===================================================
-   🎙️ HUMAN-LIKE SOMA VOICE ASSISTANT ENGINE
+   🌙 SOMA AI (CHAT: TEXT + IMAGE + 2D VIDEO/GIF + FILE + LIVE MOON VOICE)
    =================================================== */
+const SomaSpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let somaRecognition = null;
+let isSomaAiListening = false;
 
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognition = null;
-let isListening = false;
+if (SomaSpeechRec) {
+    somaRecognition = new SomaSpeechRec();
+    somaRecognition.continuous = false;
+    somaRecognition.lang = 'en-US';
+    somaRecognition.interimResults = false;
 
-// Initialize Web Speech API
-if (SpeechRecognition) {
-    recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
-
-    recognition.onstart = () => {
-        isListening = true;
-        updateVoiceOrb(true, "Listening... Speak your command.");
+    somaRecognition.onstart = () => {
+        isSomaAiListening = true;
+        setSomaMoonVoiceState('listening', 'Listening... Speak now');
     };
 
-    recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript.toLowerCase();
-        document.getElementById('voice-transcript').innerText = `"${transcript}"`;
-        processVoiceCommand(transcript);
+    somaRecognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        runSomaAiPrompt(transcript, true);
     };
 
-    recognition.onerror = () => {
-        isListening = false;
-        updateVoiceOrb(false, "Didn't hear that clearly. Try again!");
+    somaRecognition.onerror = () => {
+        isSomaAiListening = false;
+        setSomaMoonVoiceState('idle', 'Could not hear clearly. Tap Moon to retry');
     };
 
-    recognition.onend = () => {
-        isListening = false;
-        updateVoiceOrb(false, "Tap 'Start Listening' to speak");
+    somaRecognition.onend = () => {
+        isSomaAiListening = false;
+        if (!('speechSynthesis' in window) || !window.speechSynthesis.speaking) {
+            setSomaMoonVoiceState('idle', '');
+        }
+        updateSomaAiActionButton();
     };
 }
 
-function toggleVoiceAssistant() {
-    if (!SpeechRecognition) {
-        speakResponse("Sorry, voice recognition is not supported in this browser.");
+function updateSomaAiActionButton() {
+    const input = document.getElementById('soma-ai-input');
+    const btn = document.getElementById('soma-ai-action-btn');
+    if (!input || !btn) return;
+
+    const hasText = input.value.trim().length > 0;
+    if (hasText) {
+        btn.classList.remove('moon-mode', 'listening');
+        btn.classList.add('send-mode');
+        btn.textContent = '➔';
+        btn.title = 'Send Message';
+    } else {
+        btn.classList.remove('send-mode');
+        btn.classList.add('moon-mode');
+        if (isSomaAiListening) btn.classList.add('listening');
+        btn.textContent = '🌙';
+        btn.title = isSomaAiListening ? 'Stop Live Voice' : 'Start Live Voice';
+    }
+}
+
+function handleSomaAiActionBtn() {
+    const input = document.getElementById('soma-ai-input');
+    if (input && input.value.trim().length > 0) {
+        sendSomaAiMessage();
+        updateSomaAiActionButton();
+    } else {
+        toggleSomaAiVoice();
+    }
+}
+
+function stopSomaAiVoice() {
+    if (somaRecognition && isSomaAiListening) {
+        try { somaRecognition.stop(); } catch (e) {}
+    }
+    if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    isSomaAiListening = false;
+    setSomaMoonVoiceState('idle', '');
+}
+
+function setSomaMoonVoiceState(mode, statusText) {
+    const banner = document.getElementById('soma-ai-live-banner');
+    const wave = document.getElementById('soma-ai-wave');
+    const status = document.getElementById('soma-ai-voice-status');
+    const actionBtn = document.getElementById('soma-ai-action-btn');
+
+    if (status && statusText) status.innerText = statusText;
+    if (actionBtn) actionBtn.classList.toggle('listening', mode === 'listening');
+
+    if (!banner || !wave) return;
+
+    if (mode === 'listening' || mode === 'speaking') {
+        banner.classList.remove('hidden');
+        wave.classList.add('active');
+    } else {
+        banner.classList.add('hidden');
+        wave.classList.remove('active');
+    }
+}
+
+function toggleSomaAiVoice() {
+    if (!SomaSpeechRec) {
+        addSomaChatBubble('ai', 'Live voice input is not supported in this browser. You can type below anytime!');
+        return;
+    }
+    if (isSomaAiListening) {
+        stopSomaAiVoice();
+    } else {
+        try {
+            somaRecognition.start();
+        } catch (e) {
+            setSomaMoonVoiceState('idle', '');
+        }
+    }
+}
+
+function speakSomaAiReply(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.0;
+        utter.pitch = 1.05;
+        utter.onstart = () => setSomaMoonVoiceState('speaking', 'Soma AI is speaking...');
+        utter.onend = () => setSomaMoonVoiceState('idle', 'Tap Moon for Live Voice');
+        window.speechSynthesis.speak(utter);
+    } catch (e) {
+        setSomaMoonVoiceState('idle', 'Tap Moon for Live Voice');
+    }
+}
+
+function addSomaChatBubble(sender, htmlContent) {
+    const feed = document.getElementById('soma-ai-chat-feed');
+    if (!feed) return null;
+
+    const msgDiv = document.createElement('div');
+    msgDiv.className = `soma-chat-msg ${sender}`;
+    const bubble = document.createElement('div');
+    bubble.className = 'soma-chat-bubble';
+    bubble.innerHTML = htmlContent;
+    msgDiv.appendChild(bubble);
+    feed.appendChild(msgDiv);
+    feed.scrollTop = feed.scrollHeight;
+    return bubble;
+}
+
+function sendSomaAiMessage() {
+    const input = document.getElementById('soma-ai-input');
+    if (!input || !input.value.trim()) return;
+    const text = input.value.trim();
+    input.value = '';
+    updateSomaAiActionButton();
+    runSomaAiPrompt(text, false);
+}
+
+// ===================================================
+// 📜 SOMA AI CHAT HISTORY & CLEAR / CLEAN CONTROLS
+// ===================================================
+const SOMA_AI_HISTORY_KEY = 'soma_ai_chat_sessions_v1';
+const SOMA_AI_WELCOME_HTML = `Hi! I'm <b>Soma AI</b>. Ask me for <b>Text / Essays</b>, <b>Images</b> (bird, pigeon, house, tree, solar system), <b>2D Videos / GIFs</b>, or <b>Files</b>!`;
+
+let somaAiSessions = [];
+let activeSomaSessionId = null;
+
+function loadSomaAiSessions() {
+    try {
+        const raw = localStorage.getItem(SOMA_AI_HISTORY_KEY);
+        somaAiSessions = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(somaAiSessions)) somaAiSessions = [];
+    } catch (e) {
+        somaAiSessions = [];
+    }
+}
+
+function saveSomaAiSessions() {
+    try {
+        localStorage.setItem(SOMA_AI_HISTORY_KEY, JSON.stringify(somaAiSessions.slice(0, 30)));
+    } catch (e) {
+        console.warn('Could not save chat history:', e);
+    }
+}
+
+function getOrCreateActiveSession() {
+    let session = somaAiSessions.find(s => s.id === activeSomaSessionId);
+    if (!session) {
+        session = {
+            id: `chat_${Date.now()}`,
+            title: 'New Chat',
+            updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            messages: []
+        };
+        somaAiSessions.unshift(session);
+        activeSomaSessionId = session.id;
+    }
+    return session;
+}
+
+function recordSomaAiMessage(sender, html, kind = 'text', meta = null) {
+    const session = getOrCreateActiveSession();
+    if (sender === 'user' && session.messages.length === 0) {
+        const clean = html.replace(/<[^>]*>/g, '').trim();
+        session.title = clean.length > 28 ? clean.slice(0, 28) + '...' : (clean || 'Chat');
+    }
+    session.messages.push({ sender, html, kind, meta });
+    session.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    saveSomaAiSessions();
+    renderSomaAiHistoryList();
+}
+
+function toggleSomaAiHistory() {
+    const panel = document.getElementById('soma-ai-history-sidebar');
+    const btn = document.getElementById('soma-ai-history-btn');
+    if (!panel) return;
+    const isHidden = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    if (btn) btn.classList.toggle('active', isHidden);
+    if (isHidden) renderSomaAiHistoryList();
+}
+
+function renderSomaAiHistoryList() {
+    const listEl = document.getElementById('soma-ai-history-list');
+    if (!listEl) return;
+
+    const nonEmpty = somaAiSessions.filter(s => s.messages && s.messages.length > 0);
+    if (nonEmpty.length === 0) {
+        listEl.innerHTML = `<div class="soma-history-empty">No chat history yet</div>`;
         return;
     }
 
-    if (isListening) {
-        recognition.stop();
+    listEl.innerHTML = nonEmpty.map(s => `
+        <div class="soma-history-item ${s.id === activeSomaSessionId ? 'active-session' : ''}" onclick="openSomaAiSession('${s.id}')">
+            <div class="soma-history-meta">
+                <span class="soma-history-title">💬 ${s.title}</span>
+                <span class="soma-history-sub">${s.messages.length} msgs · ${s.updatedAt || ''}</span>
+            </div>
+            <button class="soma-history-del" title="Delete chat" onclick="event.stopPropagation(); deleteSomaAiSession('${s.id}')">✕</button>
+        </div>
+    `).join('');
+}
+
+function openSomaAiSession(sessionId) {
+    const session = somaAiSessions.find(s => s.id === sessionId);
+    if (!session) return;
+    activeSomaSessionId = session.id;
+
+    const feed = document.getElementById('soma-ai-chat-feed');
+    if (!feed) return;
+    feed.innerHTML = '';
+    addSomaChatBubble('ai', SOMA_AI_WELCOME_HTML);
+
+    session.messages.forEach(m => {
+        const bubble = addSomaChatBubble(m.sender, m.html);
+        if (m.kind === 'image' && m.meta) {
+            renderChatImageWithLoader(bubble, m.meta, true);
+        } else if (m.kind === 'video' && m.meta) {
+            renderChatVideoWithLoader(bubble, m.meta, true);
+        } else if (m.kind === 'file' && m.meta) {
+            appendChatFileCard(bubble, m.meta.fileName, m.meta.content);
+        }
+    });
+
+    renderSomaAiHistoryList();
+}
+
+function startNewSomaAiChat() {
+    activeSomaSessionId = null;
+    const feed = document.getElementById('soma-ai-chat-feed');
+    if (feed) {
+        feed.innerHTML = '';
+        addSomaChatBubble('ai', SOMA_AI_WELCOME_HTML);
+    }
+    renderSomaAiHistoryList();
+}
+
+function clearCurrentSomaAiChat() {
+    if (activeSomaSessionId) {
+        somaAiSessions = somaAiSessions.filter(s => s.id !== activeSomaSessionId);
+        saveSomaAiSessions();
+    }
+    startNewSomaAiChat();
+    if (typeof playSound === 'function') playSound('clear');
+}
+
+function deleteSomaAiSession(sessionId) {
+    somaAiSessions = somaAiSessions.filter(s => s.id !== sessionId);
+    saveSomaAiSessions();
+    if (activeSomaSessionId === sessionId) {
+        startNewSomaAiChat();
     } else {
-        recognition.start();
+        renderSomaAiHistoryList();
     }
 }
 
-function speakResponse(text) {
-    const status = document.getElementById('voice-status');
-    if (status) status.innerText = text;
+function clearAllSomaAiHistory() {
+    somaAiSessions = [];
+    activeSomaSessionId = null;
+    saveSomaAiSessions();
+    startNewSomaAiChat();
+    if (typeof playSound === 'function') playSound('clear');
+}
 
-    if ('speechSynthesis' in window) {
-        try {
-            window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(text);
-            utter.rate = 1.0;
-            utter.pitch = 1.05;
-            window.speechSynthesis.speak(utter);
-        } catch (e) {
-            console.log('Speech synthesis fallback:', e);
-        }
+document.addEventListener('DOMContentLoaded', () => {
+    loadSomaAiSessions();
+    renderSomaAiHistoryList();
+});
+
+function runSomaAiPrompt(rawText, fromVoice = false) {
+    const aiWin = document.getElementById('app-soma-ai');
+    if (aiWin && (aiWin.classList.contains('hidden') || aiWin.classList.contains('minimized'))) {
+        openApp('app-soma-ai');
+    } else if (aiWin) {
+        focusAppWindow('app-soma-ai');
     }
-}
+    addSomaChatBubble('user', rawText);
+    recordSomaAiMessage('user', rawText, 'text');
 
-function submitVoiceTextCommand() {
-    const input = document.getElementById('voice-text-input');
-    if (!input || !input.value.trim()) return;
-    const cmd = input.value.trim().toLowerCase();
-    const transcriptEl = document.getElementById('voice-transcript');
-    if (transcriptEl) transcriptEl.innerText = `"${cmd}"`;
-    input.value = '';
-    processVoiceCommand(cmd);
-}
+    const cmd = rawText.trim().toLowerCase();
 
-function updateVoiceOrb(active, statusText) {
-    const orb = document.getElementById('voice-orb');
-    const ring1 = document.getElementById('voice-pulse-ring-1');
-    const ring2 = document.getElementById('voice-pulse-ring-2');
-    const waveform = document.getElementById('voice-waveform');
-    const status = document.getElementById('voice-status');
-    const btn = document.getElementById('voice-listen-btn');
-
-    if (status) status.innerText = statusText;
-
-    if (active) {
-        if (orb) orb.classList.add('listening');
-        if (ring1) ring1.classList.add('listening-ring-1');
-        if (ring2) ring2.classList.add('listening-ring-2');
-        if (waveform) waveform.classList.remove('hidden');
-        if (btn) btn.innerHTML = '<span class="btn-icon">🛑</span><span class="btn-text">Stop Listening</span>';
-    } else {
-        if (orb) orb.classList.remove('listening');
-        if (ring1) ring1.classList.remove('listening-ring-1');
-        if (ring2) ring2.classList.remove('listening-ring-2');
-        if (waveform) waveform.classList.add('hidden');
-        if (btn) btn.innerHTML = '<span class="btn-icon">🎤</span><span class="btn-text">Start Listening</span>';
+    // 1. VIDEO / 2D GIF (Canvas real-time movement + loading screen)
+    if (cmd.includes('video') || cmd.includes('gif') || cmd.includes('animate') || cmd.includes('animation') || cmd.includes('moving')) {
+        const subject = detectVisualSubject(cmd);
+        const labelHtml = `Rendering 2D animation for <b>${subject.label}</b>...`;
+        const bubble = addSomaChatBubble('ai', labelHtml);
+        renderChatVideoWithLoader(bubble, subject);
+        recordSomaAiMessage('ai', `2D Animation: <b>${subject.label}</b>`, 'video', subject);
+        if (fromVoice) speakSomaAiReply(`Creating a 2D moving animation of ${subject.label}.`);
+        return;
     }
+
+    // 2. IMAGE / DIAGRAM (Canvas draw + loading screen)
+    if (cmd.includes('image') || cmd.includes('draw') || cmd.includes('picture') || cmd.includes('diagram') || cmd.includes('paint')
+        || cmd.includes('bird') || cmd.includes('pigeon') || cmd.includes('house') || cmd.includes('tree') || cmd.includes('solar')) {
+        const subject = detectVisualSubject(cmd);
+        const labelHtml = `Generating diagram for <b>${subject.label}</b>...`;
+        const bubble = addSomaChatBubble('ai', labelHtml);
+        renderChatImageWithLoader(bubble, subject);
+        recordSomaAiMessage('ai', `Diagram: <b>${subject.label}</b>`, 'image', subject);
+        if (fromVoice) speakSomaAiReply(`Here is your diagram of ${subject.label}.`);
+        return;
+    }
+
+    // 3. FILE CREATION (Text file card in chat)
+    if (cmd.includes('file') || cmd.includes('document') || cmd.includes('download')) {
+        const topic = rawText.replace(/create\s+(a\s+)?file\s*(about|on|for)?/i, '').trim() || 'Soma Notes';
+        const essay = buildEasyTextContent(topic);
+        const fileName = `${essay.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.txt`;
+        const labelHtml = `Here is your file <b>${fileName}</b>:`;
+        const bubble = addSomaChatBubble('ai', labelHtml);
+        appendChatFileCard(bubble, fileName, essay.body);
+        recordSomaAiMessage('ai', labelHtml, 'file', { fileName, content: essay.body });
+        if (fromVoice) speakSomaAiReply(`I created the file ${fileName} for you.`);
+        return;
+    }
+
+    // 4. TEXT / ESSAY / GENERAL CHAT
+    const replyObj = buildChatTextReply(rawText);
+    addSomaChatBubble('ai', replyObj.html);
+    recordSomaAiMessage('ai', replyObj.html, 'text');
+    if (fromVoice) speakSomaAiReply(replyObj.spoken);
 }
 
-/* --- HELPER: GET CURRENT TARGET / ACTIVE WINDOW --- */
-function getActiveOrTargetWindow() {
-    // 1. Try finding explicitly focused/active window
-    let active = document.querySelector('.window.active-window') || document.querySelector('.window:not(.hidden)');
-    return active;
+function detectVisualSubject(cmd) {
+    if (cmd.includes('pigeon')) return { key: 'pigeon', label: 'Pigeon 🕊️' };
+    if (cmd.includes('bird')) return { key: 'bird', label: 'Bird 🐦' };
+    if (cmd.includes('car')) return { key: 'car', label: 'Moving Car 🚗' };
+    if (cmd.includes('solar') || cmd.includes('planet') || cmd.includes('space')) return { key: 'solar', label: 'Solar System 🪐' };
+    if (cmd.includes('house') || cmd.includes('home')) return { key: 'house', label: 'House 🏠' };
+    if (cmd.includes('tree')) return { key: 'tree', label: 'Tree 🌳' };
+    return { key: 'bird', label: 'Bird 🐦' };
 }
 
-/* --- COMMAND PARSER --- */
-function processVoiceCommand(cmd) {
-    // 1. OPEN APPS / WINDOWS
-    if (cmd.includes("open") || cmd.includes("launch") || cmd.includes("start") || cmd.includes("show")) {
-        if (cmd.includes("notes") || cmd.includes("my space") || cmd.includes("space")) {
-            openWindow('my-space');
-            speakResponse("Opening My Space.");
-        } 
-        else if (cmd.includes("notepad") || cmd.includes("note")) {
-            openApp('app-notepad');
-            speakResponse("Opening Notepad.");
-        } 
-        else if (cmd.includes("terminal") || cmd.includes("command") || cmd.includes("console")) {
-            openApp('app-terminal');
-            speakResponse("Opening Terminal.");
-        } 
-        else if (cmd.includes("calculator") || cmd.includes("calc")) {
-            openApp('app-calculator');
-            speakResponse("Opening Calculator.");
-        } 
-        else if (cmd.includes("calendar")) {
-            openApp('app-calendar');
-            if (typeof initSomaCalendar === 'function') initSomaCalendar();
-            speakResponse("Opening Calendar.");
-        } 
-        else if (cmd.includes("clock") || cmd.includes("time") || cmd.includes("world clock")) {
-            openApp('app-clock');
-            speakResponse("Opening World Clock.");
-        } 
-        else if (cmd.includes("photos") || cmd.includes("pictures") || cmd.includes("gallery")) {
-            openApp('app-pictures');
-            speakResponse("Opening Photos.");
-        } 
-        else if (cmd.includes("music") || cmd.includes("player") || cmd.includes("song")) {
-            openApp('app-music');
-            speakResponse("Opening Music Player.");
-        } 
-        else if (cmd.includes("video") || cmd.includes("movie") || cmd.includes("cinema")) {
-            openApp('app-video');
-            speakResponse("Opening Video Player.");
-        } 
-        else if (cmd.includes("mini game") || cmd.includes("snake") || cmd.includes("game")) {
-            if (cmd.includes("chess")) {
-                if (localStorage.getItem('soma_app_chess_installed') === 'true') {
-                    openApp('app-chess');
-                    speakResponse("Launching 2D Neon Chess.");
-                } else {
-                    speakResponse("Soma Chess is not installed. Download it from the Store.");
-                }
-            } else {
-                openApp('app-game');
-                speakResponse("Opening Mini Game.");
+// ===================================================
+// 🎨 CANVAS IMAGE / DIAGRAM WITH LOADING SCREEN
+// ===================================================
+function renderChatImageWithLoader(bubble, subject, skipLoader = false) {
+    if (!bubble) return;
+    const card = document.createElement('div');
+    card.className = 'soma-media-card';
+    card.innerHTML = `
+        <div class="soma-media-loader">
+            <div class="soma-loader-spinner"></div>
+            <span>Drawing ${subject.label} on 2D Canvas...</span>
+        </div>
+    `;
+    bubble.appendChild(card);
+
+    const feed = document.getElementById('soma-ai-chat-feed');
+    if (feed) feed.scrollTop = feed.scrollHeight;
+
+    setTimeout(() => {
+        card.innerHTML = '';
+        const c = document.createElement('canvas');
+        c.width = 340;
+        c.height = 220;
+        c.className = 'soma-chat-canvas';
+        card.appendChild(c);
+
+        drawStaticDiagramOnCanvas(c, subject.key);
+
+        const footer = document.createElement('div');
+        footer.className = 'soma-media-footer';
+        footer.innerHTML = `<span>${subject.label}</span>`;
+        const dlBtn = document.createElement('button');
+        dlBtn.className = 'soma-media-action-btn';
+        dlBtn.innerText = '⬇ Save PNG';
+        dlBtn.onclick = () => {
+            const link = document.createElement('a');
+            link.download = `soma_${subject.key}.png`;
+            link.href = c.toDataURL('image/png');
+            link.click();
+        };
+        footer.appendChild(dlBtn);
+        card.appendChild(footer);
+
+        if (feed) feed.scrollTop = feed.scrollHeight;
+    }, skipLoader ? 0 : 1100);
+}
+
+function drawStaticDiagramOnCanvas(c, key) {
+    const g = c.getContext('2d');
+    const w = c.width, h = c.height;
+    const cx = w / 2, cy = h / 2;
+
+    if (key === 'pigeon' || key === 'bird') {
+        const sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#dbeafe');
+        sky.addColorStop(1, '#fef9c3');
+        g.fillStyle = sky;
+        g.fillRect(0, 0, w, h);
+
+        // Sun
+        g.fillStyle = '#fde047';
+        g.beginPath();
+        g.arc(w - 48, 42, 22, 0, Math.PI * 2);
+        g.fill();
+
+        // Branch
+        g.strokeStyle = '#78350f';
+        g.lineWidth = 7;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(40, cy + 52);
+        g.quadraticCurveTo(cx, cy + 36, w - 40, cy + 48);
+        g.stroke();
+
+        // Leaves
+        g.fillStyle = '#22c55e';
+        g.beginPath();
+        g.ellipse(w - 65, cy + 34, 14, 7, -0.4, 0, Math.PI * 2);
+        g.fill();
+
+        const isPigeon = key === 'pigeon';
+        const bodyCol = isPigeon ? '#94a3b8' : '#38bdf8';
+        const wingCol = isPigeon ? '#64748b' : '#0ea5e9';
+        const bellyCol = isPigeon ? '#cbd5e1' : '#bae6fd';
+
+        // Legs
+        g.strokeStyle = '#f97316';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(cx - 8, cy + 20); g.lineTo(cx - 10, cy + 44);
+        g.moveTo(cx + 8, cy + 20); g.lineTo(cx + 7, cy + 44);
+        g.stroke();
+
+        // Tail
+        g.fillStyle = wingCol;
+        g.beginPath();
+        g.moveTo(cx - 32, cy + 2);
+        g.lineTo(cx - 72, cy - 16);
+        g.lineTo(cx - 65, cy + 12);
+        g.closePath();
+        g.fill();
+
+        // Body
+        g.fillStyle = bodyCol;
+        g.beginPath();
+        g.ellipse(cx - 2, cy + 2, 38, 26, -0.1, 0, Math.PI * 2);
+        g.fill();
+
+        // Belly
+        g.fillStyle = bellyCol;
+        g.beginPath();
+        g.ellipse(cx + 4, cy + 10, 24, 14, 0, 0, Math.PI);
+        g.fill();
+
+        // Wing
+        g.fillStyle = wingCol;
+        g.beginPath();
+        g.ellipse(cx - 8, cy + 2, 24, 13, -0.22, 0, Math.PI * 2);
+        g.fill();
+
+        // Head
+        g.fillStyle = bodyCol;
+        g.beginPath();
+        g.arc(cx + 32, cy - 18, 18, 0, Math.PI * 2);
+        g.fill();
+
+        // Beak
+        g.fillStyle = '#f59e0b';
+        g.beginPath();
+        g.moveTo(cx + 48, cy - 21);
+        g.lineTo(cx + 66, cy - 16);
+        g.lineTo(cx + 48, cy - 11);
+        g.closePath();
+        g.fill();
+
+        // Eye
+        g.fillStyle = '#0f172a';
+        g.beginPath();
+        g.arc(cx + 38, cy - 22, 3.2, 0, Math.PI * 2);
+        g.fill();
+
+        // Label
+        g.fillStyle = '#334155';
+        g.font = 'bold 12px sans-serif';
+        g.fillText(isPigeon ? 'Pigeon (2D Diagram)' : 'Bird (2D Diagram)', 12, 22);
+        return;
+    }
+
+    if (key === 'solar') {
+        g.fillStyle = '#090d16';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#facc15';
+        g.beginPath();
+        g.arc(cx, cy, 24, 0, Math.PI * 2);
+        g.fill();
+        const orbits = [
+            { r: 44, col: '#94a3b8', pr: 5, a: 0.4 },
+            { r: 68, col: '#38bdf8', pr: 8, a: 2.1 },
+            { r: 94, col: '#f97316', pr: 7, a: 4.2 }
+        ];
+        orbits.forEach(o => {
+            g.strokeStyle = 'rgba(255,255,255,0.16)';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.arc(cx, cy, o.r, 0, Math.PI * 2);
+            g.stroke();
+            g.fillStyle = o.col;
+            g.beginPath();
+            g.arc(cx + Math.cos(o.a) * o.r, cy + Math.sin(o.a) * o.r, o.pr, 0, Math.PI * 2);
+            g.fill();
+        });
+        g.fillStyle = '#e2e8f0';
+        g.font = 'bold 12px sans-serif';
+        g.fillText('Solar System (2D Diagram)', 12, 22);
+        return;
+    }
+
+    if (key === 'house') {
+        g.fillStyle = '#e0f2fe';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#86efac';
+        g.fillRect(0, cy + 50, w, h);
+        g.fillStyle = '#fef3c7';
+        g.fillRect(cx - 55, cy - 15, 110, 68);
+        g.fillStyle = '#ef4444';
+        g.beginPath();
+        g.moveTo(cx - 68, cy - 15);
+        g.lineTo(cx, cy - 68);
+        g.lineTo(cx + 68, cy - 15);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#92400e';
+        g.fillRect(cx - 14, cy + 16, 28, 37);
+        return;
+    }
+
+    // Tree / Car fallback
+    g.fillStyle = '#f0fdf4';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#78350f';
+    g.fillRect(cx - 12, cy + 5, 24, 70);
+    g.fillStyle = '#22c55e';
+    g.beginPath();
+    g.arc(cx, cy - 15, 45, 0, Math.PI * 2);
+    g.fill();
+}
+
+// ===================================================
+// 🎬 2D CANVAS VIDEO / GIF ANIMATION WITH LOADING SCREEN
+// ===================================================
+function renderChatVideoWithLoader(bubble, subject, skipLoader = false) {
+    if (!bubble) return;
+    const card = document.createElement('div');
+    card.className = 'soma-media-card';
+    card.innerHTML = `
+        <div class="soma-media-loader">
+            <div class="soma-loader-spinner"></div>
+            <span>Preparing 2D Animation (${subject.label})...</span>
+        </div>
+    `;
+    bubble.appendChild(card);
+
+    const feed = document.getElementById('soma-ai-chat-feed');
+    if (feed) feed.scrollTop = feed.scrollHeight;
+
+    setTimeout(() => {
+        card.innerHTML = '';
+        const c = document.createElement('canvas');
+        c.width = 340;
+        c.height = 210;
+        c.className = 'soma-chat-canvas';
+        card.appendChild(c);
+
+        let playing = true;
+        let t = 0;
+
+        function animateFrame() {
+            if (playing && document.body.contains(c)) {
+                t += 0.04;
+                drawAnimated2DFrame(c, subject.key, t);
             }
-        } 
-        else if (cmd.includes("settings") || cmd.includes("preferences")) {
-            openApp('app-settings');
-            speakResponse("Opening Settings.");
-        } 
-        else if (cmd.includes("paint") || cmd.includes("draw") || cmd.includes("canvas")) {
-            openApp('app-paint');
-            speakResponse("Opening Paint.");
-        } 
-        else if (cmd.includes("camera") || cmd.includes("photo shoot")) {
-            if (typeof openCameraApp === 'function') openCameraApp('app-camera');
-            else openApp('app-camera');
-            speakResponse("Opening Camera.");
-        } 
-        else if (cmd.includes("tasks") || cmd.includes("kanban") || cmd.includes("todo")) {
-            openApp('app-kanban');
-            speakResponse("Opening Tasks.");
-        } 
-        else if (cmd.includes("store") || cmd.includes("shop") || cmd.includes("market")) {
-            openApp('app-soma-store');
-            speakResponse("Opening Soma Store.");
-        } 
-        else if (cmd.includes("voice") || cmd.includes("assistant")) {
-            openApp('app-voice');
-            speakResponse("Voice Assistant active.");
-        } 
-        else if (cmd.includes("word") || cmd.includes("editor")) {
-            if (localStorage.getItem('soma_app_word_installed') === 'true') {
-                openApp('app-word');
-                speakResponse("Opening Soma Word Pro.");
-            } else {
-                speakResponse("Soma Word is not installed.");
+            if (document.body.contains(c)) {
+                requestAnimationFrame(animateFrame);
             }
-        } 
-        else {
-            speakResponse("I couldn't find that app on your system.");
         }
-    } 
+        requestAnimationFrame(animateFrame);
 
-    // 3. CLOSE APPS / WINDOWS
-    else if (cmd.includes("close") || cmd.includes("exit") || cmd.includes("shut")) {
-        if (cmd.includes("notes") || cmd.includes("my space") || cmd.includes("files")) closeApp('system-window');
-        else if (cmd.includes("notepad")) closeApp('app-notepad');
-        else if (cmd.includes("terminal")) closeApp('app-terminal');
-        else if (cmd.includes("calculator")) closeApp('app-calculator');
-        else if (cmd.includes("calendar")) closeApp('app-calendar');
-        else if (cmd.includes("clock")) closeApp('app-clock');
-        else if (cmd.includes("photos") || cmd.includes("pictures")) closeApp('app-pictures');
-        else if (cmd.includes("music")) closeApp('app-music');
-        else if (cmd.includes("video")) closeApp('app-video');
-        else if (cmd.includes("game") || cmd.includes("mini game")) closeApp('app-game');
-        else if (cmd.includes("chess")) closeApp('app-chess');
-        else if (cmd.includes("settings")) closeApp('app-settings');
-        else if (cmd.includes("paint")) closeApp('app-paint');
-        else if (cmd.includes("camera")) closeApp('app-camera');
-        else if (cmd.includes("tasks") || cmd.includes("kanban")) closeApp('app-kanban');
-        else if (cmd.includes("store")) closeApp('app-soma-store');
-        else if (cmd.includes("word")) closeApp('app-word');
-        else if (cmd.includes("voice") || cmd.includes("assistant")) {
-            speakResponse("Closing voice assistant.");
-            setTimeout(() => closeApp('app-voice'), 800);
-        } else {
-            // Fallback: Close the active focused window if no app name specified
-            const activeWin = getActiveOrTargetWindow();
-            if (activeWin) {
-                activeWin.classList.add('hidden');
-                speakResponse("Window closed.");
-            } else {
-                speakResponse("Which app would you like me to close?");
-            }
-        }
-    } 
+        const footer = document.createElement('div');
+        footer.className = 'soma-media-footer';
+        footer.innerHTML = `<span>🎬 2D Loop · ${subject.label}</span>`;
+        const toggleBtn = document.createElement('button');
+        toggleBtn.className = 'soma-media-action-btn';
+        toggleBtn.innerText = '⏸ Pause';
+        toggleBtn.onclick = () => {
+            playing = !playing;
+            toggleBtn.innerText = playing ? '⏸ Pause' : '▶ Play';
+        };
+        footer.appendChild(toggleBtn);
+        card.appendChild(footer);
 
-    // 4. CHECK USAGE / INSTALLED APPS STATUS
-    else if (cmd.includes("usage") || cmd.includes("check") || cmd.includes("installed") || cmd.includes("status")) {
-        const isWord = localStorage.getItem('soma_app_word_installed') === 'true';
-        const isChess = localStorage.getItem('soma_app_chess_installed') === 'true';
-        
-        let report = "System status check complete. ";
-        let count = 0;
-        if (isWord) count++;
-        if (isChess) count++;
+        if (feed) feed.scrollTop = feed.scrollHeight;
+    }, skipLoader ? 0 : 1100);
+}
 
-        report += `You have ${count} custom store apps installed. `;
-        speakResponse(report);
-    } 
+function drawAnimated2DFrame(c, key, t) {
+    const g = c.getContext('2d');
+    const w = c.width, h = c.height;
 
-    else if (cmd.includes("browser") || cmd.includes("web")) {
-        openApp('app-browser');
-        speakResponse("Opening Soma Web Browser.");
-    } else if (cmd.includes("dark mode") || cmd.includes("light mode") || cmd.includes("theme")) {
-        toggleTheme();
-        speakResponse("Switched system theme.");
-    } else if (cmd.includes("time")) {
+    if (key === 'solar') {
+        g.fillStyle = '#090d16';
+        g.fillRect(0, 0, w, h);
+        const cx = w / 2, cy = h / 2;
+        g.fillStyle = '#facc15';
+        g.beginPath();
+        g.arc(cx, cy, 20, 0, Math.PI * 2);
+        g.fill();
+        [{ r: 42, col: '#94a3b8', pr: 5, spd: 1.5 }, { r: 68, col: '#38bdf8', pr: 8, spd: 1.0 }, { r: 92, col: '#f97316', pr: 6, spd: 0.65 }]
+            .forEach(o => {
+                g.strokeStyle = 'rgba(255,255,255,0.14)';
+                g.beginPath(); g.arc(cx, cy, o.r, 0, Math.PI * 2); g.stroke();
+                g.fillStyle = o.col;
+                g.beginPath();
+                g.arc(cx + Math.cos(t * o.spd) * o.r, cy + Math.sin(t * o.spd) * o.r, o.pr, 0, Math.PI * 2);
+                g.fill();
+            });
+        return;
+    }
+
+    if (key === 'car') {
+        g.fillStyle = '#bae6fd';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#475569';
+        g.fillRect(0, h - 55, w, 55);
+        const x = ((t * 55) % (w + 110)) - 90;
+        const y = h - 85;
+        g.fillStyle = '#ef4444';
+        g.fillRect(x, y, 80, 26);
+        g.fillRect(x + 14, y - 18, 48, 20);
+        g.fillStyle = '#0f172a';
+        g.beginPath(); g.arc(x + 18, y + 28, 10, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x + 62, y + 28, 10, 0, Math.PI * 2); g.fill();
+        return;
+    }
+
+    // Default: Flying Bird / Pigeon 2D Animation
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#93c5fd');
+    sky.addColorStop(1, '#fef3c7');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+
+    // Moving clouds
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    const cloudX = w - ((t * 20) % (w + 120));
+    g.beginPath(); g.arc(cloudX, 42, 18, 0, Math.PI * 2); g.arc(cloudX + 18, 38, 22, 0, Math.PI * 2); g.arc(cloudX + 38, 42, 16, 0, Math.PI * 2); g.fill();
+
+    // Bird position & wing flap
+    const bx = ((t * 48) % (w + 100)) - 50;
+    const by = h / 2 + Math.sin(t * 2.5) * 14;
+    const flap = Math.sin(t * 9) * 18;
+    const isPigeon = key === 'pigeon';
+
+    // Body
+    g.fillStyle = isPigeon ? '#94a3b8' : '#0ea5e9';
+    g.beginPath();
+    g.ellipse(bx, by, 22, 13, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Head + Beak
+    g.beginPath(); g.arc(bx + 20, by - 8, 10, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f59e0b';
+    g.beginPath(); g.moveTo(bx + 29, by - 10); g.lineTo(bx + 40, by - 7); g.lineTo(bx + 29, by - 4); g.closePath(); g.fill();
+
+    // Flapping Wing
+    g.fillStyle = isPigeon ? '#64748b' : '#38bdf8';
+    g.beginPath();
+    g.moveTo(bx - 6, by - 2);
+    g.quadraticCurveTo(bx - 12, by - 26 + flap, bx + 10, by - 2);
+    g.fill();
+}
+
+// ===================================================
+// 📄 FILE CARD & 📝 TEXT / ESSAY HELPERS
+// ===================================================
+function appendChatFileCard(bubble, fileName, contentText) {
+    if (!bubble) return;
+    const card = document.createElement('div');
+    card.className = 'soma-file-card';
+    card.innerHTML = `
+        <div class="soma-file-card-top">
+            <span>📄 ${fileName}</span>
+        </div>
+        <div class="soma-file-preview">${contentText}</div>
+    `;
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'soma-media-action-btn';
+    dlBtn.style.alignSelf = 'flex-start';
+    dlBtn.innerText = '⬇ Download File';
+    dlBtn.onclick = () => {
+        const blob = new Blob([contentText], { type: 'text/plain' });
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+    };
+    card.appendChild(dlBtn);
+    bubble.appendChild(card);
+}
+
+function buildEasyTextContent(topic) {
+    const clean = (topic || 'Nature').trim();
+    const t = clean.toLowerCase();
+    if (t.includes('nature')) {
+        return {
+            title: 'The Beauty of Nature',
+            body: 'Nature includes the trees, rivers, sky, and animals around us. It gives us fresh air, clean water, and peace of mind. Protecting nature by planting trees and keeping our surroundings clean helps everyone live a healthier life.'
+        };
+    }
+    if (t.includes('space')) {
+        return {
+            title: 'Wonders of Space',
+            body: 'Space is the vast universe beyond Earth, filled with stars, planets, moons, and galaxies. Exploring space helps us understand how our solar system works and inspires new technology on Earth.'
+        };
+    }
+    const cap = clean.charAt(0).toUpperCase() + clean.slice(1);
+    return {
+        title: cap,
+        body: `${cap} is an interesting topic that helps us learn new ideas and solve everyday problems. Keeping things simple and clear makes ${clean} easy for anyone to understand and enjoy.`
+    };
+}
+
+function buildChatTextReply(rawText) {
+    const cmd = rawText.trim().toLowerCase();
+    if (cmd.includes('essay') || cmd.includes('write')) {
+        const topic = rawText.replace(/write\s+(an\s+)?(easy\s+)?essay\s*(about|on)?/i, '').trim() || 'Nature';
+        const essay = buildEasyTextContent(topic);
+        return {
+            html: `<b>${essay.title}</b><br><br>${essay.body}`,
+            spoken: `${essay.title}. ${essay.body}`
+        };
+    }
+    if (cmd.includes('time')) {
         const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        speakResponse(`The current time is ${nowStr}.`);
-    } else if (cmd.includes("date") || cmd.includes("day")) {
-        const dateStr = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-        speakResponse(`Today is ${dateStr}.`);
-    } else if (cmd.includes("battery")) {
-        const pctEl = document.getElementById('sys-battery-pct');
-        const batEl = document.getElementById('sys-battery');
-        const info = (batEl && batEl.title) ? batEl.title : (pctEl ? pctEl.innerText : 'unavailable');
-        speakResponse(info);
-    } else if (cmd.includes("wifi") || cmd.includes("network") || cmd.includes("internet")) {
-        const wifiEl = document.getElementById('sys-wifi');
-        speakResponse(wifiEl && wifiEl.title ? wifiEl.title : (navigator.onLine ? "Wi-Fi is online." : "You are offline."));
-    } else if (cmd.includes("hello") || cmd.includes("hi")) {
-        speakResponse("Hello! How can I help you in Soma OS today?");
+        return { html: `The current time is <b>${nowStr}</b>.`, spoken: `The current time is ${nowStr}.` };
     }
-    // 5. UNKNOWN COMMAND RECOVERY
-    else {
-        speakResponse("Try saying: open Notepad, open Paint, battery status, or what time is it.");
+    if (cmd.includes('hello') || cmd.includes('hi') || cmd.includes('hey')) {
+        return {
+            html: 'Hello! Ask me for <b>text/essays</b>, <b>canvas images</b> (bird, pigeon, solar system), <b>2D animations</b>, or <b>files</b>.',
+            spoken: 'Hello! How can I help you today?'
+        };
     }
-}
-
-// Pre-load voices on startup
-if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    const info = buildEasyTextContent(rawText);
+    return {
+        html: `<b>${info.title}</b><br>${info.body}`,
+        spoken: info.body
+    };
 }
 
 /* ===================================================
@@ -4503,3 +5175,306 @@ function openInExternalTab() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
+
+// ============================================================================
+// 📝 SOMA WORD PRO ENGINE
+// ============================================================================
+function loadSavedWordDoc() {
+    const canvasEl = document.getElementById('word-editor-canvas');
+    const titleEl = document.getElementById('word-doc-title');
+    if (!canvasEl) return;
+
+    const savedTitle = localStorage.getItem('soma_word_title');
+    const savedHtml = localStorage.getItem('soma_word_content');
+    if (titleEl && savedTitle) titleEl.value = savedTitle;
+    if (savedHtml) canvasEl.innerHTML = savedHtml;
+    updateWordStats();
+}
+
+function formatWordText(cmd) {
+    document.execCommand(cmd, false, null);
+    document.getElementById('word-editor-canvas')?.focus();
+}
+
+function formatWordBlock(tag) {
+    document.execCommand('formatBlock', false, tag);
+    document.getElementById('word-editor-canvas')?.focus();
+}
+
+function updateWordStats() {
+    const canvasEl = document.getElementById('word-editor-canvas');
+    const statsEl = document.getElementById('word-stats');
+    if (!canvasEl || !statsEl) return;
+
+    const text = (canvasEl.innerText || '').trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const chars = text.length;
+    statsEl.innerText = `${words} words · ${chars} chars`;
+}
+
+function saveWordDocument(silent = false) {
+    const canvasEl = document.getElementById('word-editor-canvas');
+    const titleEl = document.getElementById('word-doc-title');
+    const statusEl = document.getElementById('word-save-status');
+    if (!canvasEl) return;
+
+    localStorage.setItem('soma_word_title', titleEl ? titleEl.value.trim() : '');
+    localStorage.setItem('soma_word_content', canvasEl.innerHTML);
+    if (statusEl) {
+        statusEl.innerText = silent ? 'Auto-saved' : `Saved at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    updateWordStats();
+}
+
+function clearWordDocument() {
+    const canvasEl = document.getElementById('word-editor-canvas');
+    if (!canvasEl) return;
+    canvasEl.innerHTML = '';
+    saveWordDocument(true);
+    canvasEl.focus();
+}
+
+function downloadWordDocument() {
+    const canvasEl = document.getElementById('word-editor-canvas');
+    const titleEl = document.getElementById('word-doc-title');
+    if (!canvasEl) return;
+    const title = (titleEl?.value.trim() || 'Soma_Document').replace(/[^a-z0-9_-]+/gi, '_');
+    const blob = new Blob([canvasEl.innerText || ''], { type: 'text/plain' });
+    const link = document.createElement('a');
+    link.download = `${title}.txt`;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+}
+
+// ============================================================================
+// ⏱️ FOCUS TIMER (POMODORO) ENGINE
+// ============================================================================
+let pomoTotalSeconds = 25 * 60;
+let pomoRemainingSeconds = 25 * 60;
+let pomoInterval = null;
+let pomoRunning = false;
+let pomoSessionsDone = parseInt(localStorage.getItem('soma_pomo_sessions') || '0', 10);
+const POMO_RING_CIRC = 490.09;
+
+function renderPomodoroUI() {
+    const disp = document.getElementById('pomo-timer-display');
+    const ring = document.getElementById('pomo-ring-progress');
+    const sessionsEl = document.getElementById('pomo-sessions-count');
+    if (disp) {
+        const m = Math.floor(pomoRemainingSeconds / 60);
+        const s = pomoRemainingSeconds % 60;
+        disp.innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    if (ring) {
+        const pct = pomoTotalSeconds > 0 ? pomoRemainingSeconds / pomoTotalSeconds : 0;
+        ring.style.strokeDashoffset = String(POMO_RING_CIRC * (1 - pct));
+    }
+    if (sessionsEl) sessionsEl.innerText = String(pomoSessionsDone);
+}
+
+function setPomodoroMode(mode, minutes) {
+    if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+    pomoRunning = false;
+    pomoTotalSeconds = minutes * 60;
+    pomoRemainingSeconds = pomoTotalSeconds;
+
+    document.querySelectorAll('#app-pomodoro .soma-pomo-mode').forEach(b => b.classList.remove('active'));
+    document.getElementById(`pomo-tab-${mode}`)?.classList.add('active');
+
+    const labelEl = document.getElementById('pomo-mode');
+    const btnEl = document.getElementById('pomo-toggle-btn');
+    if (labelEl) labelEl.innerText = mode === 'focus' ? 'Focus Session' : (mode === 'short' ? 'Short Break' : 'Long Break');
+    if (btnEl) btnEl.innerText = mode === 'focus' ? '▶ Start Focus' : '▶ Start Break';
+    renderPomodoroUI();
+}
+
+function togglePomodoroTimer() {
+    const btnEl = document.getElementById('pomo-toggle-btn');
+    if (pomoRunning) {
+        clearInterval(pomoInterval);
+        pomoInterval = null;
+        pomoRunning = false;
+        if (btnEl) btnEl.innerText = '▶ Resume';
+        return;
+    }
+    pomoRunning = true;
+    if (btnEl) btnEl.innerText = '⏸ Pause';
+    pomoInterval = setInterval(() => {
+        if (pomoRemainingSeconds > 0) {
+            pomoRemainingSeconds--;
+            renderPomodoroUI();
+        } else {
+            clearInterval(pomoInterval);
+            pomoInterval = null;
+            pomoRunning = false;
+            pomoSessionsDone++;
+            localStorage.setItem('soma_pomo_sessions', String(pomoSessionsDone));
+            if (btnEl) btnEl.innerText = '▶ Start Again';
+            renderPomodoroUI();
+            if (typeof somaAlert === 'function') somaAlert('Time Up!', 'Great job! Take a quick breath or start your next session.', '⏱️');
+        }
+    }, 1000);
+}
+
+function resetPomodoroTimer() {
+    if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+    pomoRunning = false;
+    pomoRemainingSeconds = pomoTotalSeconds;
+    const btnEl = document.getElementById('pomo-toggle-btn');
+    if (btnEl) btnEl.innerText = '▶ Start';
+    renderPomodoroUI();
+}
+
+document.addEventListener('DOMContentLoaded', renderPomodoroUI);
+
+// ============================================================================
+// 🧘 SOMA BREATHE ENGINE
+// ============================================================================
+let breatheRunning = false;
+let breatheTimeout = null;
+let breathePattern = 'box';
+let breatheCycles = 0;
+
+function setBreathePattern(pat) {
+    breathePattern = pat;
+    document.getElementById('breathe-pat-box')?.classList.toggle('active', pat === 'box');
+    document.getElementById('breathe-pat-relax')?.classList.toggle('active', pat === 'relax');
+    if (breatheRunning) toggleBreatheSession();
+}
+
+function toggleBreatheSession() {
+    const btn = document.getElementById('breathe-btn');
+    const label = document.getElementById('breathe-label');
+    const sub = document.getElementById('breathe-sub');
+    const orb = document.getElementById('breathe-circle');
+    const halo = document.getElementById('breathe-halo');
+
+    if (breatheRunning) {
+        breatheRunning = false;
+        clearTimeout(breatheTimeout);
+        if (btn) btn.innerText = '▶ Begin Breathing';
+        if (label) label.innerText = 'Ready';
+        if (sub) sub.innerText = 'Tap Begin to start';
+        if (orb) orb.style.transform = 'scale(1)';
+        if (halo) halo.style.transform = 'scale(1)';
+        return;
+    }
+
+    breatheRunning = true;
+    if (btn) btn.innerText = '■ Stop';
+
+    const steps = breathePattern === 'box'
+        ? [
+            { text: 'Inhale', sec: 4, scale: 1.48 },
+            { text: 'Hold', sec: 4, scale: 1.48 },
+            { text: 'Exhale', sec: 4, scale: 1.0 },
+            { text: 'Rest', sec: 4, scale: 1.0 }
+        ]
+        : [
+            { text: 'Inhale', sec: 4, scale: 1.5 },
+            { text: 'Hold', sec: 7, scale: 1.5 },
+            { text: 'Exhale', sec: 8, scale: 1.0 }
+        ];
+
+    let stepIdx = 0;
+    function runStep() {
+        if (!breatheRunning) return;
+        const st = steps[stepIdx];
+        if (label) label.innerText = st.text;
+        if (sub) sub.innerText = `${st.sec} seconds`;
+        if (orb) {
+            orb.style.transitionDuration = `${st.sec}s`;
+            orb.style.transform = `scale(${st.scale})`;
+        }
+        if (halo) {
+            halo.style.transitionDuration = `${st.sec}s`;
+            halo.style.transform = `scale(${st.scale * 1.08})`;
+        }
+
+        breatheTimeout = setTimeout(() => {
+            stepIdx++;
+            if (stepIdx >= steps.length) {
+                stepIdx = 0;
+                breatheCycles++;
+                const cycEl = document.getElementById('breathe-cycles-count');
+                if (cycEl) cycEl.innerText = String(breatheCycles);
+            }
+            runStep();
+        }, st.sec * 1000);
+    }
+
+    runStep();
+}
+
+// ============================================================================
+// ↘️ OPTION A: SMOOTH BOTTOM-RIGHT RESIZE HANDLE ON EVERY APP WINDOW
+// ============================================================================
+let somaResizeState = {
+    win: null,
+    startX: 0,
+    startY: 0,
+    startW: 0,
+    startH: 0,
+    rectLeft: 0,
+    rectTop: 0
+};
+
+function startSomaWindowResize(e, win) {
+    if (!win || win.classList.contains('maximized')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof focusAppWindow === 'function') focusAppWindow(win.id);
+
+    const rect = win.getBoundingClientRect();
+    somaResizeState = {
+        win,
+        startX: e.clientX,
+        startY: e.clientY,
+        startW: rect.width,
+        startH: rect.height,
+        rectLeft: rect.left,
+        rectTop: rect.top
+    };
+
+    document.body.style.userSelect = 'none';
+    document.addEventListener('mousemove', performSomaWindowResize);
+    document.addEventListener('mouseup', stopSomaWindowResize);
+}
+
+function performSomaWindowResize(e) {
+    const { win, startX, startY, startW, startH, rectLeft, rectTop } = somaResizeState;
+    if (!win) return;
+
+    const minW = 260;
+    const minH = 200;
+
+    const nextW = Math.max(startW + (e.clientX - startX), minW);
+    const nextH = Math.max(startH + (e.clientY - startY), minH);
+
+    win.style.width = `${nextW}px`;
+    win.style.height = `${nextH}px`;
+
+    if (win.id === 'app-paint' && typeof initPaint === 'function') {
+        initPaint();
+    }
+}
+
+function stopSomaWindowResize() {
+    somaResizeState.win = null;
+    document.body.style.userSelect = '';
+    document.removeEventListener('mousemove', performSomaWindowResize);
+    document.removeEventListener('mouseup', stopSomaWindowResize);
+}
+
+function attachSomaResizeHandles() {
+    document.querySelectorAll('.window').forEach(win => {
+        if (win.querySelector('.soma-resize-handle')) return;
+        const handle = document.createElement('div');
+        handle.className = 'soma-resize-handle';
+        handle.title = 'Resize Window';
+        handle.addEventListener('mousedown', (e) => startSomaWindowResize(e, win));
+        win.appendChild(handle);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', attachSomaResizeHandles);

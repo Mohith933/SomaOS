@@ -28,15 +28,6 @@
         </div>
     </div>
 
-    <div id="bios-screen">
-        <div class="bios-header">SOMA INSIDE CORE MODULE BIOS v4.02.26</div>
-        <div class="bios-header">COPYRIGHT (C) 2026 SOMA CORE SYSTEMS INC.</div>
-        <div class="bios-log" id="bios-log-output"></div>
-        <div class="bios-footer" id="bios-footer-hint">Running initialization pipeline...</div>
-    </div>
-
-
-
     <div id="setup-wizard-screen" class="wizard-hidden">
         <div class="wizard-card">
             <div class="wizard-progress-dots">
@@ -233,9 +224,9 @@
                 <div class="icon-visual">🛍️</div>
                 <div class="icon-label">Store</div>
             </div>
-            <div class="desktop-icon" onclick="openApp('app-voice')">
-                <div class="icon-visual">🎙️</div>
-                <div class="icon-label">Voice</div>
+            <div class="desktop-icon" onclick="openApp('app-soma-ai')">
+                <div class="icon-visual">🌙</div>
+                <div class="icon-label">Soma AI</div>
             </div>
             <div class="desktop-icon" onclick="openApp('app-browser')">
                 <div class="icon-visual">🌐</div>
@@ -316,7 +307,7 @@
             <canvas id="soma-canvas"></canvas>
         </div>
     </div>
-    <div id="app-calendar" class="window hidden" style="top: 15%; left: 35%; width: 340px; height: 420px;">
+    <div id="app-calendar" class="window hidden" style="top: 12%; left: 32%; width: 380px; height: 540px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-calendar')">
             <div class="header-left">
                 <span class="window-dot" style="background: #ffb3c6;"></span>
@@ -324,35 +315,37 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-calendar')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-calendar')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-calendar')">✕</button>
             </div>
         </div>
-        <div class="window-body-container"
-            style="padding: 14px; background: var(--panel-bg); display: flex; flex-direction: column; gap: 12px; height: calc(100% - 38px);">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h3 id="cal-month-title" style="margin: 0; font-size: 1.1rem; color: var(--text-color);">June 2026
-                </h3>
-                <div>
-                    <button class="gui-action-pill" style="margin:0; padding: 4px 8px;"
-                        onclick="shiftSomaMonth(-1)">◀</button>
-                    <button class="gui-action-pill" style="margin:0 0 0 4px; padding: 4px 8px;"
-                        onclick="shiftSomaMonth(1)">▶</button>
+        <div class="soma-cal-shell">
+            <div class="soma-cal-top">
+                <h3 id="cal-month-title" class="soma-cal-title">June 2026</h3>
+                <div class="soma-cal-nav">
+                    <button class="soma-cal-btn" onclick="jumpSomaCalToday()" title="Go to Today">Today</button>
+                    <button class="soma-cal-btn" onclick="shiftSomaMonth(-1)">◀</button>
+                    <button class="soma-cal-btn" onclick="shiftSomaMonth(1)">▶</button>
                 </div>
             </div>
 
-            <div
-                style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); opacity: 0.8;">
-                <div>Su</div>
-                <div>Mo</div>
-                <div>Tu</div>
-                <div>We</div>
-                <div>Th</div>
-                <div>Fr</div>
-                <div>Sa</div>
+            <div class="soma-cal-weekdays">
+                <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
             </div>
 
-            <div id="cal-days-grid"
-                style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; flex-grow: 1; align-content: start;">
+            <div id="cal-days-grid" class="soma-cal-grid"></div>
+
+            <!-- Interactive Events Panel for Selected Date -->
+            <div class="soma-cal-events-panel">
+                <div class="soma-cal-events-head">
+                    <span id="cal-selected-date-label">Today's Events</span>
+                </div>
+                <div class="soma-cal-add-row">
+                    <input type="text" id="cal-event-input" placeholder="Add event or reminder..."
+                        onkeydown="if(event.key==='Enter') addSomaCalendarEvent()" />
+                    <button class="soma-accent-btn" style="padding: 6px 12px; font-size: 0.78rem;" onclick="addSomaCalendarEvent()">＋ Add</button>
+                </div>
+                <div id="cal-events-list" class="soma-cal-events-list"></div>
             </div>
         </div>
     </div>
@@ -503,58 +496,74 @@
         </div>
     </div>
 
-    <!-- ⏱️ SOMA WORLD CLOCK WINDOW -->
-<div id="app-clock" class="window hidden" style="top: 25%; left: 35%; width: 460px; height: 320px;">
-    <!-- Window Header -->
-    <div class="window-header" onmousedown="dragStart(event, 'app-clock')">
-        <div class="header-left">
-            <span class="window-dot" style="background: #8a7074;"></span>
-            <span>World Clock</span>
+    <!-- ⏱️ SOMA WORLD CLOCK + STOPWATCH -->
+    <div id="app-clock" class="window hidden" style="top: 18%; left: 32%; width: 490px; height: 420px;">
+        <div class="window-header" onmousedown="dragStart(event, 'app-clock')">
+            <div class="header-left">
+                <span class="window-dot" style="background: #ffb3c6;"></span>
+                <span>World Clock</span>
+            </div>
+            <div class="window-controls">
+                <button class="control-btn min-btn" onclick="minimizeApp('app-clock')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-clock')" title="Maximize">🗖</button>
+                <button class="control-btn close-btn" onclick="closeApp('app-clock')">✕</button>
+            </div>
         </div>
-        <div class="window-controls">
-            <button class="control-btn min-btn" onclick="minimizeApp('app-clock')">─</button>
-            <button class="control-btn close-btn" onclick="closeApp('app-clock')">✕</button>
+
+        <div class="soma-clock-body">
+            <!-- Simple Tab Switcher -->
+            <div class="soma-clock-tabs">
+                <button id="clock-tab-btn-world" class="soma-clock-tab active" onclick="switchClockTab('world')">🌍 World Clock</button>
+                <button id="clock-tab-btn-stopwatch" class="soma-clock-tab" onclick="switchClockTab('stopwatch')">⏱️ Stopwatch</button>
+            </div>
+
+            <!-- Tab 1: World Clock -->
+            <div id="clock-panel-world" class="soma-clock-panel">
+                <div class="soma-local-clock-card">
+                    <div class="soma-local-top">
+                        <span>LOCAL TIME</span>
+                        <span id="clock-local-daynight" class="soma-daynight-pill">☀️ Day</span>
+                    </div>
+                    <div id="app-clock-display" class="soma-local-time">00:00:00</div>
+                    <div id="app-clock-date" class="soma-local-date">Loading...</div>
+                </div>
+
+                <div class="soma-world-grid">
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇺🇸 New York</span><span id="dn-usa">🌙</span></div>
+                        <div id="clock-usa" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-usa">--</span><span id="off-usa" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇬🇧 London</span><span id="dn-uk">☀️</span></div>
+                        <div id="clock-uk" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-uk">--</span><span id="off-uk" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇯🇵 Tokyo</span><span id="dn-japan">🌙</span></div>
+                        <div id="clock-japan" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-japan">--</span><span id="off-japan" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇨🇳 Beijing</span><span id="dn-china">🌙</span></div>
+                        <div id="clock-china" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-china">--</span><span id="off-china" class="zone-offset">--</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Simple Stopwatch -->
+            <div id="clock-panel-stopwatch" class="soma-clock-panel hidden">
+                <div class="soma-sw-card">
+                    <div id="soma-sw-display" class="soma-sw-time">00:00.0</div>
+                    <div class="soma-sw-actions">
+                        <button id="soma-sw-toggle" class="soma-accent-btn" onclick="toggleSomaStopwatch()">▶ Start</button>
+                        <button class="soma-soft-btn" onclick="resetSomaStopwatch()">↺ Reset</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-
-    <!-- Main Clock Body Container -->
-    <div class="window-body-container"
-        style="padding: 16px; text-align: center; flex-direction: column; justify-content: space-between; gap: 12px; height: calc(100% - 38px); box-sizing: border-box;">
-        
-        <!-- Primary Local Core Node Section -->
-        <div class="main-clock-section" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px;">
-            <div class="clock-widget-title" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #8a7074; font-weight: 700;">Local Core Node Time</div>
-            <div id="app-clock-display" style="font-size: 2.2rem; font-weight: 700; font-family: monospace; letter-spacing: 1px; margin: 4px 0;">00:00:00</div>
-            <div id="app-clock-date" style="font-size: 0.85rem; opacity: 0.7;">Loading System Date...</div>
-        </div>
-
-        <!-- World Time Grid (USA, Japan, China) -->
-        <div class="world-zones-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%;">
-            
-            <!-- 🇺🇸 USA (New York) -->
-            <div class="zone-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 8px; border-radius: 8px;">
-                <div style="font-size: 0.7rem; opacity: 0.8; font-weight: 600;">🇺🇸 USA (NY)</div>
-                <div id="clock-usa" style="font-size: 0.95rem; font-weight: 700; font-family: monospace; margin-top: 4px;">00:00</div>
-                <div id="date-usa" style="font-size: 0.65rem; opacity: 0.5;">--</div>
-            </div>
-
-            <!-- 🇯🇵 Japan (Tokyo) -->
-            <div class="zone-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 8px; border-radius: 8px;">
-                <div style="font-size: 0.7rem; opacity: 0.8; font-weight: 600;">🇯🇵 Japan</div>
-                <div id="clock-japan" style="font-size: 0.95rem; font-weight: 700; font-family: monospace; margin-top: 4px;">00:00</div>
-                <div id="date-japan" style="font-size: 0.65rem; opacity: 0.5;">--</div>
-            </div>
-
-            <!-- 🇨🇳 China (Beijing) -->
-            <div class="zone-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 8px; border-radius: 8px;">
-                <div style="font-size: 0.7rem; opacity: 0.8; font-weight: 600;">🇨🇳 China</div>
-                <div id="clock-china" style="font-size: 0.95rem; font-weight: 700; font-family: monospace; margin-top: 4px;">00:00</div>
-                <div id="date-china" style="font-size: 0.65rem; opacity: 0.5;">--</div>
-            </div>
-
-        </div>
-    </div>
-</div>
 
     <!-- 🖼️ SOMA PHOTOS APP (RECENTS + ALL PHOTOS STYLE) -->
 <div id="app-pictures" class="window hidden" style="width: 680px; height: 480px; top: 14%; left: 22%;">
@@ -912,88 +921,84 @@
     </div>
 
 
-    <!-- 🎙️ SOMA HUMAN VOICE ASSISTANT WINDOW (REDESIGNED) -->
-<div id="app-voice" class="window hidden" style="   top: 15%;
-    left: 30%;
-    width: 420px;
-    height: 480px;
-    background:var(--card-bg);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--card-hover);
-    border-radius: 16px !important;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(108, 92, 231, 0.2);
-    overflow: hidden;">
-    <!-- Window Titlebar Header -->
-    <div class="window-header" onmousedown="dragStart(event, 'app-voice')">
-        <div class="header-left">
-            <span class="status-dot-pulse"></span>
-            <span class="header-title">Soma AI Assistant</span>
-            <span class="ai-badge">v2.0</span>
-        </div>
-        <div class="window-controls">
-            <button class="control-btn min-btn" onclick="minimizeApp('app-voice')" title="Minimize">─</button>
-            <button class="control-btn close-btn" onclick="closeApp('app-voice')" title="Close">✕</button>
-        </div>
-    </div>
-
-    <!-- Main Container Body -->
-    <div class="voice-body-container">
-        
-        <!-- Orb Visualizer Section -->
-        <div class="orb-container">
-            <div id="voice-pulse-ring-1" class="pulse-ring"></div>
-            <div id="voice-pulse-ring-2" class="pulse-ring"></div>
-            
-            <div id="voice-orb" class="glow-orb">
-                <span class="orb-icon">🎙️</span>
+    <!-- 🌙 SOMA AI (CHAT SIDEBAR + LIVE MOON VOICE BUTTON) -->
+    <div id="app-soma-ai" class="window hidden soma-ai-window" style="top: 9%; left: 18%; width: 720px; height: 540px;"
+        onmousedown="focusAppWindow('app-soma-ai')">
+        <div class="window-header" onmousedown="dragStart(event, 'app-soma-ai')">
+            <div class="header-left">
+                <span class="status-dot-pulse"></span>
+                <span class="header-title">Soma AI</span>
+                <span class="ai-badge">Chat AI</span>
+            </div>
+            <div class="window-controls">
+                <button class="control-btn min-btn" onclick="minimizeApp('app-soma-ai')" title="Minimize">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-soma-ai')" title="Fullscreen">🗖</button>
+                <button class="control-btn close-btn" onclick="closeApp('app-soma-ai')" title="Close">✕</button>
             </div>
         </div>
 
-        <!-- Status & Feedback Section -->
-        <div class="status-section">
-            <p id="voice-status" class="voice-status-text">Ready for your prompt</p>
-            
-            <!-- Live Audio Waveform Animation -->
-            <div id="voice-waveform" class="waveform-container hidden">
-                <div class="bar"></div>
-                <div class="bar"></div>
-                <div class="bar"></div>
-                <div class="bar"></div>
-                <div class="bar"></div>
+        <div class="soma-ai-shell">
+            <!-- Left Sidebar: Chat History -->
+            <aside id="soma-ai-history-sidebar" class="soma-ai-sidebar">
+                <div class="soma-sidebar-top">
+                    <button class="soma-sidebar-new-btn" onclick="startNewSomaAiChat()" title="Start New Chat">＋ New Chat</button>
+                </div>
+                <div class="soma-sidebar-label">History</div>
+                <div id="soma-ai-history-list" class="soma-history-list"></div>
+                <div class="soma-sidebar-bottom">
+                    <button class="soma-history-clear-all" onclick="clearAllSomaAiHistory()">🧹 Clear All History</button>
+                </div>
+            </aside>
+
+            <!-- Right Main Chat Panel -->
+            <div class="soma-ai-main">
+                <!-- Simple Top Bar -->
+                <div class="soma-ai-toolbar">
+                    <button id="soma-ai-history-btn" class="soma-toolbar-btn active" onclick="toggleSomaAiHistory()" title="Toggle History Sidebar">☰ History</button>
+                    <button class="soma-toolbar-btn danger" onclick="clearCurrentSomaAiChat()" title="Clear This Chat">🧹 Clear Chat</button>
+                </div>
+
+                <!-- Chat Feed -->
+                <div id="soma-ai-chat-feed" class="soma-ai-chat-feed">
+                    <div class="soma-chat-msg ai">
+                        <div class="soma-chat-bubble">
+                            Hi! I'm <b>Soma AI</b>. Ask me for <b>Text / Essays</b>, <b>Images</b> (bird, pigeon, house, tree, solar system), <b>2D Videos / GIFs</b>, or <b>Files</b>!<br>
+                            Tap the <b>🌙 Moon</b> button on the right for <b>Live Voice</b>.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Voice Animation Strip (Shown inside chat area only when listening/speaking) -->
+                <div id="soma-ai-live-banner" class="soma-ai-live-banner hidden">
+                    <span id="soma-ai-live-moon" class="soma-live-moon">🌙</span>
+                    <div class="soma-live-meta">
+                        <div id="soma-ai-voice-status" class="soma-ai-voice-title">Listening...</div>
+                        <div id="soma-ai-wave" class="soma-ai-wave active">
+                            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                        </div>
+                    </div>
+                    <button class="soma-live-stop-btn" onclick="stopSomaAiVoice()" title="Stop Live Voice">✕</button>
+                </div>
+
+                <!-- Quick Chips -->
+                <div class="soma-ai-chips">
+                    <button class="soma-ai-chip" onclick="runSomaAiPrompt('write an easy essay about nature')">📝 Text / Essay</button>
+                    <button class="soma-ai-chip" onclick="runSomaAiPrompt('image of a pigeon bird')">🐦 Image (Bird)</button>
+                    <button class="soma-ai-chip" onclick="runSomaAiPrompt('video of a flying bird')">🎬 Video (2D GIF)</button>
+                    <button class="soma-ai-chip" onclick="runSomaAiPrompt('create a file about space')">📄 File</button>
+                </div>
+
+                <!-- Input Row: Smart Button (🌙 Moon when empty, ➔ Send when typing) -->
+                <div class="soma-ai-input-row">
+                    <input type="text" id="soma-ai-input" placeholder="Message Soma AI or tap 🌙 to speak..."
+                        oninput="updateSomaAiActionButton()"
+                        onkeydown="if(event.key==='Enter') handleSomaAiActionBtn()" autocomplete="off" />
+                    <button id="soma-ai-action-btn" class="soma-ai-action-btn moon-mode" onclick="handleSomaAiActionBtn()" title="Live Voice">🌙</button>
+                </div>
             </div>
         </div>
-
-        <!-- Live Subtitle Display Box -->
-        <div class="transcript-card">
-            <span id="voice-transcript" class="transcript-text">
-                "Listening for: 'Open Terminal' or 'Check Usage'..."
-            </span>
-        </div>
-
-        <!-- Quick Action Command Chips -->
-        <div class="quick-chips">
-            <button class="chip" onclick="processVoiceCommand('open notepad')">📝 Open Note</button>
-            <button class="chip" onclick="processVoiceCommand('open terminal')">🕊️ Terminal</button>
-            <button class="chip" onclick="processVoiceCommand('battery status')">🔋 Battery</button>
-            <button class="chip" onclick="processVoiceCommand('what time is it')">⏱️ Time</button>
-        </div>
-
-        <!-- Type Command Fallback -->
-        <div class="voice-text-row">
-            <input type="text" id="voice-text-input" placeholder="Or type a command (e.g. open paint)..."
-                onkeydown="if(event.key==='Enter') submitVoiceTextCommand()">
-            <button class="voice-send-btn" onclick="submitVoiceTextCommand()">➔</button>
-        </div>
-
-        <!-- Control Action Footer -->
-        <div class="voice-footer">
-            <button id="voice-listen-btn" class="primary-listen-btn" onclick="toggleVoiceAssistant()">
-                <span class="btn-icon">🎤</span>
-                <span class="btn-text">Start Listening</span>
-            </button>
-        </div>
     </div>
-</div>
+
     <!-- 📌 SOMA KANBAN BOARD: QUICK TASK MANAGER -->
     <div id="app-kanban" class="window hidden" style="top: 18%; left: 28%; width: 500px; height: 380px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-kanban')">
@@ -1036,6 +1041,7 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-soma-store')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-soma-store')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-soma-store')">✕</button>
             </div>
         </div>
@@ -1228,8 +1234,8 @@
         </div>
     </div>
 
-    <!-- 📝 SOMA WORD PRO EDITOR WINDOW -->
-    <div id="app-word" class="window hidden" style="top: 12%; left: 22%; width: 650px; height: 500px;">
+    <!-- 📝 SOMA WORD PRO (REDESIGNED) -->
+    <div id="app-word" class="window hidden" style="top: 10%; left: 18%; width: 700px; height: 520px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-word')">
             <div class="header-left">
                 <span class="window-dot" style="background: #00cec9;"></span>
@@ -1237,45 +1243,46 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-word')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-word')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-word')">✕</button>
             </div>
         </div>
 
-        <!-- Word Toolbar -->
-        <div
-            style="background: var(--card-bg); padding: 8px 12px; display: flex; gap: 8px; border-bottom: 1px solid rgba(0,0,0,0.1); align-items: center;">
-            <button onclick="formatWordText('bold')"
-                style="padding: 4px 8px; cursor: pointer; font-weight: bold;">B</button>
-            <button onclick="formatWordText('italic')"
-                style="padding: 4px 8px; cursor: pointer; font-style: italic;">I</button>
-            <button onclick="formatWordText('underline')"
-                style="padding: 4px 8px; cursor: pointer; text-decoration: underline;">U</button>
-            <div style="width: 1px; height: 16px; background: rgba(0,0,0,0.1);"></div>
-            <button onclick="saveWordDocument()"
-                style="background: #00cec9; color: #0f172a; border: none; padding: 4px 10px; border-radius: 4px; font-weight: bold; cursor: pointer;">💾
-                Save</button>
-        </div>
-
-        <!-- Editable Canvas Area -->
-        <div class="window-body-container"
-            style="padding: 15px; height: calc(100% - 85px); background:rgba(0, 0, 0, 0.2); color:var(--text-color); overflow-y: auto;">
-            <div id="word-editor-canvas" contenteditable="true"
-                style="min-height: 100%; outline: none; font-family: sans-serif; font-size: 14px; line-height: 1.6;"
-                oninput="updateWordStats()">
-                Start typing your document...
+        <div class="soma-word-shell">
+            <div class="soma-word-topbar">
+                <input type="text" id="word-doc-title" class="soma-word-title-input" placeholder="Untitled Document" oninput="saveWordDocument(true)" />
+                <div class="soma-word-actions">
+                    <button class="soma-soft-btn" onclick="downloadWordDocument()" title="Download .txt">⬇ Export</button>
+                    <button class="soma-accent-btn" onclick="saveWordDocument(false)">💾 Save</button>
+                </div>
             </div>
-        </div>
 
-        <!-- Word Footer Statusbar -->
-        <div
-            style="background: var(--sidebar-bg); padding: 6px 12px; font-size: 11px; display: flex; justify-content: space-between; border-top: 1px solid rgba(0,0,0,0.05); color: var(--text-color);">
-            <span id="word-stats">Words: 4 | Chars: 28</span>
-            <span id="word-save-status" style="color: #00cec9;">Saved in Local Storage</span>
+            <div class="soma-word-toolbar">
+                <button class="word-tool-btn" onclick="formatWordText('bold')" title="Bold"><b>B</b></button>
+                <button class="word-tool-btn" onclick="formatWordText('italic')" title="Italic"><i>I</i></button>
+                <button class="word-tool-btn" onclick="formatWordText('underline')" title="Underline"><u>U</u></button>
+                <span class="word-tool-sep"></span>
+                <button class="word-tool-btn" onclick="formatWordBlock('H2')" title="Heading">H</button>
+                <button class="word-tool-btn" onclick="formatWordText('insertUnorderedList')" title="Bullet List">• List</button>
+                <span class="word-tool-sep"></span>
+                <button class="word-tool-btn" onclick="clearWordDocument()" title="Clear Page">🧹 Clear</button>
+            </div>
+
+            <div class="soma-word-page-wrap">
+                <div id="word-editor-canvas" class="soma-word-page" contenteditable="true" oninput="updateWordStats()">
+                    Start typing your document here...
+                </div>
+            </div>
+
+            <div class="soma-word-footer">
+                <span id="word-stats">0 words · 0 chars</span>
+                <span id="word-save-status">Saved locally</span>
+            </div>
         </div>
     </div>
 
-    <!-- ⏱️ FOCUS TIMER / POMODORO WINDOW -->
-    <div id="app-pomodoro" class="window hidden" style="top: 15%; left: 25%; width: 380px; height: 340px;">
+    <!-- ⏱️ FOCUS TIMER (REDESIGNED) -->
+    <div id="app-pomodoro" class="window hidden" style="top: 14%; left: 32%; width: 390px; height: 460px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-pomodoro')">
             <div class="header-left">
                 <span class="window-dot" style="background: #ff7675;"></span>
@@ -1283,35 +1290,42 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-pomodoro')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-pomodoro')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-pomodoro')">✕</button>
             </div>
         </div>
 
-        <div class="window-body-container"
-            style="padding: 20px; background: #0f172a; height: calc(100% - 38px); display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; box-sizing: border-box; color: #fff;">
-            <div>
-                <span id="pomo-mode"
-                    style="font-size: 0.75rem; text-transform: uppercase; tracking: 1px; color: #fd79a8; font-weight: bold;">Focus
-                    Session</span>
-                <div id="pomo-timer-display"
-                    style="font-size: 3.2rem; font-weight: 800; margin: 10px 0; color: #00cec9; font-family: monospace;">
-                    25:00</div>
+        <div class="soma-pomo-shell">
+            <div class="soma-pomo-modes">
+                <button id="pomo-tab-focus" class="soma-pomo-mode active" onclick="setPomodoroMode('focus', 25)">Focus</button>
+                <button id="pomo-tab-short" class="soma-pomo-mode" onclick="setPomodoroMode('short', 5)">Short</button>
+                <button id="pomo-tab-long" class="soma-pomo-mode" onclick="setPomodoroMode('long', 15)">Long</button>
             </div>
 
-            <div style="display: flex; gap: 8px; width: 100%;">
-                <button id="pomo-toggle-btn" onclick="togglePomodoroTimer()"
-                    style="flex: 1; background: #6c5ce7; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer;">Start
-                    Focus</button>
-                <button onclick="resetPomodoroTimer()"
-                    style="background: rgba(255,255,255,0.1); color: #ccc; border: none; padding: 10px 14px; border-radius: 6px; cursor: pointer;">Reset</button>
+            <div class="soma-pomo-ring-wrap">
+                <svg class="soma-pomo-svg" viewBox="0 0 180 180">
+                    <circle class="pomo-ring-bg" cx="90" cy="90" r="78" />
+                    <circle id="pomo-ring-progress" class="pomo-ring-fg" cx="90" cy="90" r="78" />
+                </svg>
+                <div class="soma-pomo-center">
+                    <span id="pomo-mode" class="soma-pomo-mode-label">Focus Session</span>
+                    <div id="pomo-timer-display" class="soma-pomo-time">25:00</div>
+                </div>
             </div>
 
-            <div style="font-size: 0.75rem; opacity: 0.6;">Automated 25m Focus / 5m Break Intervals</div>
+            <div class="soma-pomo-actions">
+                <button id="pomo-toggle-btn" class="soma-accent-btn" onclick="togglePomodoroTimer()">▶ Start Focus</button>
+                <button class="soma-soft-btn" onclick="resetPomodoroTimer()">↺ Reset</button>
+            </div>
+
+            <div class="soma-pomo-footer">
+                Completed today: <b id="pomo-sessions-count">0</b> sessions
+            </div>
         </div>
     </div>
 
-    <!-- 🧘 SOMA BREATHE WINDOW -->
-    <div id="app-breathe" class="window hidden" style="top: 20%; left: 35%; width: 360px; height: 360px;">
+    <!-- 🧘 SOMA BREATHE (REDESIGNED) -->
+    <div id="app-breathe" class="window hidden" style="top: 15%; left: 36%; width: 390px; height: 460px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-breathe')">
             <div class="header-left">
                 <span class="window-dot" style="background: #74b9ff;"></span>
@@ -1319,30 +1333,33 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-breathe')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-breathe')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-breathe')">✕</button>
             </div>
         </div>
 
-        <div class="window-body-container"
-            style="padding: 20px; background: #0f172a; height: calc(100% - 38px); display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; box-sizing: border-box; color: #fff;">
+        <div class="soma-breathe-shell">
+            <div class="soma-breathe-patterns">
+                <button id="breathe-pat-box" class="soma-pomo-mode active" onclick="setBreathePattern('box')">Box 4-4-4-4</button>
+                <button id="breathe-pat-relax" class="soma-pomo-mode" onclick="setBreathePattern('relax')">Relax 4-7-8</button>
+            </div>
 
-            <!-- Breathing Ring -->
-            <div
-                style="position: relative; width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; margin-top: 10px;">
-                <div id="breathe-circle"
-                    style="position: absolute; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, #74b9ff 0%, #0984e3 100%); opacity: 0.8; transition: transform 4s ease-in-out;">
+            <div class="soma-breathe-stage">
+                <div id="breathe-halo" class="soma-breathe-halo"></div>
+                <div id="breathe-circle" class="soma-breathe-orb"></div>
+                <div class="soma-breathe-text">
+                    <span id="breathe-label">Ready</span>
+                    <small id="breathe-sub">Tap Begin to start</small>
                 </div>
-                <span id="breathe-label"
-                    style="position: relative; font-weight: bold; font-size: 0.9rem; z-index: 2; text-shadow: 0 0 4px rgba(0,0,0,0.8);">Ready</span>
             </div>
 
-            <div style="width: 100%;">
-                <button id="breathe-btn" onclick="toggleBreatheSession()"
-                    style="width: 100%; background: #0984e3; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer;">Begin
-                    Breathing</button>
+            <div class="soma-pomo-actions">
+                <button id="breathe-btn" class="soma-accent-btn" onclick="toggleBreatheSession()">▶ Begin Breathing</button>
             </div>
 
-            <div style="font-size: 0.75rem; opacity: 0.6;">4-4-4 Box Breathing Relaxer</div>
+            <div class="soma-pomo-footer">
+                Calm cycles completed: <b id="breathe-cycles-count">0</b>
+            </div>
         </div>
     </div>
 

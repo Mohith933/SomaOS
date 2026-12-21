@@ -63,8 +63,8 @@ The underlying CLI engine accepts human-centric, readable operational commands. 
 
 *📊 Full Vision Deck:* [View PDF](SOMA_Vision_Roadmap_2026-2050.pdf)
 
-- *Real (Today):* Hridaya OS CLI + Soma OS 2026 - 25 apps + Store + SDK
-- *Upcoming:* Soma Watch (2030) -> Cast Pro (2033) -> Laptop (2035) -> Ring (2040) -> Air Tech (2050)
+- *Real (Today):* Hridaya OS CLI + Soma OS 2026 - 25 apps + Store + SDK + Soma VR OS 2027 - 13 apps + 13 Enviroments with Spatial audio 360 degree experience.
+- *Upcoming:* Soma Watch (2030) -> Cast Pro (2033) -> Laptop (2035) -> Ring (2040) -> Air Tech (2050).
 
 ---
 

@@ -29,96 +29,47 @@
     </div>
 
     <div id="setup-wizard-screen" class="wizard-hidden">
-        <div class="wizard-card">
-            <div class="wizard-progress-dots">
-                <span class="dot active" id="dot-step-1"></span>
-                <span class="dot" id="dot-step-2"></span>
-                <span class="dot" id="dot-step-3"></span>
-                <span class="dot" id="dot-step-4"></span>
+        <div class="wizard-card soma-wiz-card">
+            <div class="soma-wiz-dots">
+                <span class="soma-wiz-dot active" id="wiz-dot-1"></span>
+                <span class="soma-wiz-dot" id="wiz-dot-2"></span>
             </div>
 
-            <div class="wizard-panel active-panel" id="panel-location">
-                <div class="wizard-icon">🌍</div>
-                <h2>Synchronize Space & Time</h2>
-                <p>Align Soma's internal clock cycles, regional rhythms, and localized formatting vectors to your
-                    current coordinate space.</p>
-                <div class="wizard-field-group">
-                    <select id="setup-location-input">
-                        <option value="India" selected>India Matrix (IST)</option>
-                        <option value="United States">Americas Coordinates (EST/PST)</option>
-                        <option value="United Kingdom">Euro Meridian Space (GMT)</option>
-                        <option value="Japan">Asia Pacific Sector (JST)</option>
-                    </select>
-                </div>
-                <button class="wizard-next-btn" onclick="navigateSoma2Wizard(2)">Align Parameters ➔</button>
+            <!-- Step 1: Welcome Message -->
+            <div class="wizard-panel active-panel" id="panel-welcome">
+                <div class="soma-wiz-badge">🌙</div>
+                <h2 class="soma-wiz-title">Welcome to Soma OS</h2>
+                <p class="soma-wiz-desc">Your simple, calm desktop right inside the browser. Your notes, photos, videos, and settings stay saved locally on this device.</p>
+                <button type="button" class="soma-wiz-primary" onclick="goSetupStep(2)">Continue ➔</button>
             </div>
 
-            <div class="wizard-panel" id="panel-keyboard">
-                <div class="wizard-icon"><i class="fas fa-keyboard"></i></div>
-                <h2>Calibrate Input Expression</h2>
-                <p>Configure how your physical hardware translates manual keystroke vectors straight into the dynamic
-                    shell matrix.</p>
-                <div class="wizard-field-group">
-                    <select id="setup-keyboard-input">
-                        <option value="US-English" selected>Standard QWERTY Layout</option>
-                        <option value="UK-English">ISO International Alignment</option>
-                        <option value="Devanagari">Regional Script Matrix</option>
-                    </select>
-                </div>
-                <div class="wizard-btn-row">
-                    <button class="wizard-back-btn" onclick="navigateSoma2Wizard(1)">◀ Back</button>
-                    <button class="wizard-next-btn" onclick="navigateSoma2Wizard(3)">Calibrate Layout ➔</button>
-                </div>
-            </div>
-
-            <div class="wizard-panel" id="panel-wifi">
-                <div class="wizard-icon"><i class="fas fa-wifi"></i></div>
-                <h2>Establish Network Harmony</h2>
-                <p>Bridge your local operating shell instance with external data pipelines to initialize safe web
-                    gateway assets.</p>
-                <div class="wizard-field-group">
-                    <select id="setup-wifi-input" onchange="evaluateNetworkInterfaceView()">
-                        <option value="Soma_Secure_Core" selected>Soma Core Gateway (Encrypted)</option>
-                        <option value="Local_Home_Gateway">External Network Mode (WPA2)</option>
-                        <option value="Bypass_Offline">Run Isolated Workspace (Offline)</option>
-                    </select>
-                    <input type="password" id="setup-wifi-password" placeholder="Provide security link keyphrase...">
-                </div>
-                <div class="wizard-btn-row">
-                    <button class="wizard-back-btn" onclick="navigateSoma2Wizard(2)">◀ Back</button>
-                    <button class="wizard-next-btn" onclick="navigateSoma2Wizard(4)">Bridge Connection ➔</button>
-                </div>
-            </div>
-
+            <!-- Step 2: Name & Avatar -->
             <div class="wizard-panel" id="panel-user">
-                <div class="wizard-icon">🌸</div>
-                <h2>Initialize Identity Node</h2>
-                <p>Map your human handle signature token. This builds your unique root file path directories.</p>
-                <div class="wizard-field-group">
-                    <input type="text" id="setup-username-input" placeholder="Type account identity handle..."
-                        value="Mohith">
+                <div class="soma-wiz-badge">✨</div>
+                <h2 class="soma-wiz-title">Set Up Your Profile</h2>
+                <p class="soma-wiz-sub">Enter your name and pick an avatar to start.</p>
+
+                <div class="soma-wiz-field">
+                    <label for="setup-username-input">Your Name</label>
+                    <input type="text" id="setup-username-input" placeholder="Enter your name..." value="Mohith" autocomplete="off" />
                 </div>
-                <div class="wizard-field-group" style="margin-top: 15px;">
-                    <label style="font-size: 12px; color: #a29bfe; display: block; margin-bottom: 8px;">Select Identity
-                        Avatar Icon:</label>
-                    <div class="wizard-emoji-selector" style="display: flex; gap: 10px; justify-content: center;">
-                        <button type="button" class="wizard-emoji-btn active" onclick="selectWizardEmoji('👨‍💻', this)"
-                            style="background: rgba(108, 92, 231, 0.2); border: 1px solid #6c5ce7; font-size: 20px; padding: 8px 12px; border-radius: 8px; cursor: pointer;">👨‍💻</button>
-                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('⚡', this)"
-                            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); font-size: 20px; padding: 8px 12px; border-radius: 8px; cursor: pointer;">⚡</button>
-                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('🚀', this)"
-                            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); font-size: 20px; padding: 8px 12px; border-radius: 8px; cursor: pointer;">🚀</button>
-                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('✨', this)"
-                            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); font-size: 20px; padding: 8px 12px; border-radius: 8px; cursor: pointer;">✨</button>
-                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('💻', this)"
-                            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); font-size: 20px; padding: 8px 12px; border-radius: 8px; cursor: pointer;">💻</button>
+
+                <div class="soma-wiz-field">
+                    <label>Choose Avatar</label>
+                    <div class="wizard-emoji-selector soma-wiz-emojis">
+                        <button type="button" class="wizard-emoji-btn active" onclick="selectWizardEmoji('👨‍💻', this)">👨‍💻</button>
+                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('⚡', this)">⚡</button>
+                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('🚀', this)">🚀</button>
+                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('✨', this)">✨</button>
+                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('🌙', this)">🌙</button>
+                        <button type="button" class="wizard-emoji-btn" onclick="selectWizardEmoji('💻', this)">💻</button>
                     </div>
                     <input type="hidden" id="setup-selected-emoji" value="👨‍💻">
                 </div>
-                <div class="wizard-btn-row" style="margin-top: 20px;">
-                    <button class="wizard-back-btn" onclick="navigateSoma2Wizard(3)">◀ Back</button>
-                    <button class="wizard-submit-btn" onclick="provisionSoma2IdentityNode()">Manifest System Node
-                        ✔</button>
+
+                <div class="soma-wiz-btn-row">
+                    <button type="button" class="soma-wiz-ghost" onclick="goSetupStep(1)">◀ Back</button>
+                    <button type="button" class="soma-wiz-primary" onclick="provisionSoma2IdentityNode()">Get Started ➔</button>
                 </div>
             </div>
         </div>
@@ -232,6 +183,10 @@
                 <div class="icon-visual">🌐</div>
                 <div class="icon-label">Browser</div>
             </div>
+            <div class="desktop-icon" onclick="openApp('app-weather'); loadSomaWeather();">
+                <div class="icon-visual">🌤️</div>
+                <div class="icon-label">Weather</div>
+            </div>
         </div>
     </div>
 
@@ -269,6 +224,14 @@
                 <div class="sidebar-item active" id="sb-my-space" onclick="openWindow('my-space')">🌸 My Space</div>
                 <div class="sidebar-item" id="sb-computer" onclick="openWindow('computer')">💻 Computer</div>
                 <div class="sidebar-item" id="sb-recycle-bin" onclick="openWindow('recycle-bin')">🗑️ Recycle Bin
+                </div>
+                <div class="explorer-storage-card" id="explorer-storage-card" title="IndexedDB & Local Storage usage">
+                    <div class="esc-top">
+                        <span>💽 Local Disk C:</span>
+                        <b id="esc-pct">0%</b>
+                    </div>
+                    <div class="esc-bar"><div id="esc-bar-fill" class="esc-bar-fill"></div></div>
+                    <div id="esc-label" class="esc-label">Calculating...</div>
                 </div>
             </div>
 
@@ -363,7 +326,11 @@
                 <button class="control-btn close-btn" onclick="closeNotepadWithSaveCheck()">✕</button>
             </div>
         </div>
-        <div class="notepad-main-layout">
+        <div class="notepad-tabs-bar">
+            <div id="notepad-tabs-strip" class="notepad-tabs-strip"></div>
+            <button class="notepad-tab-add" onclick="createNewNotepadNote()" title="New Note">＋</button>
+        </div>
+        <div class="notepad-main-layout notepad-top-tabs-layout">
             <div class="notepad-editor-pane">
                 <div class="notepad-title-bar">
                     <input type="text" id="notepad-title-input" class="notepad-title-input"
@@ -373,13 +340,6 @@
                 <textarea id="notepad-text-editor" class="human-notepad"
                     placeholder="Write your note here..."></textarea>
             </div>
-            <div class="notepad-files-sidebar">
-                <div class="notepad-sidebar-top">
-                    <span class="notepad-sidebar-label">Files</span>
-                    <button class="notepad-new-btn" onclick="createNewNotepadNote()">+ New</button>
-                </div>
-                <div id="notepad-files-list" class="notepad-files-list"></div>
-            </div>
         </div>
         <div class="notepad-statusbar">
             <span id="notepad-char-count">0 chars | 0 words</span>
@@ -387,30 +347,31 @@
         </div>
     </div>
 
-    <div id="app-terminal" class="window hidden" style="top: 25%; left: 20%; width: 560px; height: 360px;">
+    <div id="app-terminal" class="window hidden" style="top: 22%; left: 20%; width: 580px; height: 390px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-terminal')">
             <div class="header-left">
-                <span class="window-dot" style="background: #2b1c1e;"></span>
-                <span>Soma CMD</span>
+                <span class="window-dot" style="background: #10b981;"></span>
+                <span>Soma Terminal</span>
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-terminal')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-terminal')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-terminal')">✕</button>
             </div>
         </div>
-        <div class="window-body-container cli-terminal" style="padding: 0; height: calc(100% - 30px); display: flex;">
-            <div class="terminal-box">
-                <div class="terminal-output" id="term-out">
-                    Soma OS MicroKernel Client v1.0... Type 'help' to see human operational parameters.
+        <div class="window-body-container cli-terminal soma-term-shell">
+            <div class="terminal-box soma-term-box">
+                <div class="terminal-output soma-term-out" id="term-out">
+                    <span class="soma-term-banner">Soma Terminal</span> · Type <code class="soma-term-code">help</code> to see available commands.
                 </div>
-                <div id="term-suggestions" class="terminal-suggestion-bar">
-                    💡 Tip: Start typing...
+                <div id="term-suggestions" class="terminal-suggestion-bar soma-term-suggest">
+                    💡 Tip: Try help, ls, date, or clear
                 </div>
-                <div class="terminal-input-line">
-                    <span>soma ~ $</span>
+                <div class="terminal-input-line soma-term-input-line">
+                    <span class="soma-term-prompt"><b class="t-user">soma</b> <span class="t-path">~</span> <span class="t-sym">$</span></span>
                     <input type="text" id="cli-input" onkeydown="handleTerminalCommand(event)"
                         oninput="updateTerminalSuggestions(this.value)" autocomplete="off" spellcheck="false"
-                        autofocus />
+                        placeholder="Enter command..." autofocus />
                 </div>
             </div>
         </div>
@@ -468,6 +429,7 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-calculator')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-calculator')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-calculator')">✕</button>
             </div>
         </div>
@@ -583,8 +545,8 @@
         <!-- Gallery View: Recents + All Photos -->
         <div id="photo-gallery-grid" class="soma-photos-gallery">
             <div class="soma-photos-top-bar">
-                <span class="soma-photos-heading">Recents</span>
-                <button class="soma-photos-mini-btn" onclick="openCameraApp('app-camera')">📸 Open Camera</button>
+                <span class="soma-photos-heading">Recents <span id="soma-photo-count-pill" class="soma-video-count-pill">0</span></span>
+                <div style="display:flex;gap:6px;"><button class="soma-photos-mini-btn" onclick="openCameraApp('app-camera')">📸 Camera</button><button class="soma-photos-mini-btn" onclick="openApp('app-paint')">🎨 Paint</button></div>
             </div>
             <div id="soma-recents-row" class="soma-photos-row"></div>
 
@@ -605,7 +567,8 @@
             <button class="soma-photos-mini-btn" onclick="adjustPhotoScale(0.15)">🔍+</button>
             <button class="soma-photos-mini-btn" onclick="adjustPhotoScale(-0.15)">🔍-</button>
             <button class="soma-photos-mini-btn" onclick="rotatePhotoDeg()">🔄 Rotate</button>
-            <button class="soma-photos-mini-btn" onclick="deleteCurrentViewedPhoto()" style="color: #ff7675;">🗑️ Delete</button>
+            <button class="soma-photos-mini-btn" onclick="downloadCurrentViewedPhoto()">⬇ Save</button>
+            <button id="photo-viewer-delete-btn" class="soma-photos-mini-btn" onclick="deleteCurrentViewedPhoto()" style="color: #ff7675;">🗑️ Delete</button>
         </div>
     </div>
 </div>
@@ -617,6 +580,7 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-music')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-music')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-music')">✕</button>
             </div>
         </div>
@@ -693,7 +657,7 @@
         <!-- 1. RECENTS VIEW (Shown First) -->
         <div id="soma-video-recents-view" class="soma-video-recents">
             <div class="soma-video-recents-header">
-                <span class="soma-video-heading">Recents</span>
+                <span class="soma-video-heading">Recents <span id="soma-video-count-pill" class="soma-video-count-pill">0</span></span>
                 <button class="soma-video-mini-btn" onclick="openCameraApp('app-camera'); setCameraMode('video');">🎬 Record Video</button>
             </div>
             <div id="soma-video-recents-grid" class="soma-video-grid"></div>
@@ -708,6 +672,7 @@
 
             <div class="soma-video-screen" id="video-screen">
                 <video id="video-player-render-target" playsinline></video>
+                <canvas id="video-canvas-sample-target" width="640" height="360" style="display:none;max-width:100%;max-height:100%;object-fit:contain;"></canvas>
             </div>
 
             <div class="soma-video-controls" id="soma-video-controls-bar">
@@ -738,29 +703,49 @@
     </div>
 </div>
 
-    <div id="app-game" class="window hidden" style="top: 25%; left: 30%; width: 340px; height: 470px;">
+    <div id="app-game" class="window hidden" style="top: 16%; left: 30%; width: 380px; height: 530px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-game')">
             <div class="header-left">
-                <span class="window-dot" style="background: #00b894;"></span>
-                <span>Retro Snake Arcade v1.0</span>
+                <span class="window-dot" style="background: #10b981;"></span>
+                <span>Soma Snake</span>
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-game')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-game')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-game')">✕</button>
             </div>
         </div>
-        <div class="window-body-container game-container-layout"
-            style="padding: 12px; flex-direction: column; align-items: center; justify-content: space-between;">
-            <div class="game-score-board"
-                style="display: flex; justify-content: space-between; width: 100%; font-weight: 700; font-family: monospace; color: var(--text-color); margin-bottom: 5px;">
-                <span>SCORE: <span id="snake-score">0</span></span>
-                <span>HIGH: <span id="snake-highscore">0</span></span>
+        <div class="window-body-container soma-snake-shell">
+            <div class="soma-snake-topbar">
+                <div class="soma-snake-pills">
+                    <span class="soma-snake-pill">Score <b id="snake-score">0</b></span>
+                    <span class="soma-snake-pill best">Best <b id="snake-highscore">0</b></span>
+                </div>
+                <select id="snake-speed-select" class="soma-snake-speed" onchange="setSnakeSpeed(this.value)" title="Speed">
+                    <option value="165">Easy</option>
+                    <option value="120" selected>Normal</option>
+                    <option value="82">Fast</option>
+                </select>
             </div>
-            <canvas id="snakeCanvas" width="300" height="300"
-                style="background: #1e1e24; border-radius: 8px; border: 2px solid rgba(0,0,0,0.1); box-shadow: inset 0 4px 12px rgba(0,0,0,0.5); font-smooth: never;"></canvas>
-            <button class="game-action-btn" id="snake-start-btn" onclick="initializeSnakeGame()"
-                style="width: 100%; background: #00b894; color: white; font-weight: 700; padding: 8px; border: none; border-radius: 6px; cursor: pointer; margin-top: 10px; font-family: inherit;">🎮
-                Start Engine Matrix</button>
+            <div class="soma-snake-stage">
+                <canvas id="snakeCanvas" width="300" height="300"></canvas>
+                <div id="snake-overlay" class="soma-snake-overlay">
+                    <div id="snake-overlay-title" class="soma-snake-overlay-title">🐍 Soma Snake</div>
+                    <div id="snake-overlay-sub" class="soma-snake-overlay-sub">Use Arrow Keys or buttons below</div>
+                    <button id="snake-start-btn" class="soma-snake-primary-btn" onclick="initializeSnakeGame()">▶ Play</button>
+                </div>
+            </div>
+            <div class="soma-snake-bottom">
+                <button id="snake-pause-btn" class="soma-snake-mini-btn" onclick="toggleSnakePause()" disabled>⏸ Pause</button>
+                <div class="soma-snake-dpad" aria-label="Snake controls">
+                    <button class="soma-snake-dir" onclick="setSnakeDirection(0,-1)" title="Up">▲</button>
+                    <div class="soma-snake-dpad-row">
+                        <button class="soma-snake-dir" onclick="setSnakeDirection(-1,0)" title="Left">◀</button>
+                        <button class="soma-snake-dir" onclick="setSnakeDirection(0,1)" title="Down">▼</button>
+                        <button class="soma-snake-dir" onclick="setSnakeDirection(1,0)" title="Right">▶</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -781,145 +766,66 @@
         <div class="window-body-container settings-layout"
             style="display: flex; padding: 0; height: calc(100% - 30px); width: 100%;">
 
-            <!-- Clean Sidebar Navigation -->
-            <div class="settings-sidebar"
-                style="width: 160px; background: var(--bg-sidebar, rgba(0,0,0,0.02)); border-right: 1px solid var(--border-color, rgba(0,0,0,0.08)); display: flex; flex-direction: column; gap: 6px; padding: 12px; flex-shrink: 0;">
-                <button class="settings-nav-btn active" onclick="switchSettingsTab('personalize', this)">🎨 Look &
-                    Feel</button>
-                <button class="settings-nav-btn" onclick="switchSettingsTab('system', this)">💻 About Device</button>
-                <button class="settings-nav-btn" onclick="switchSettingsTab('apps', this)">📱 Installed Apps</button>
+            <!-- Clean Sidebar Navigation (4 Tabs) -->
+            <div class="settings-sidebar soma-set-sidebar">
+                <button class="settings-nav-btn active" data-tab="home" onclick="switchSettingsTab('home', this)">🏠 Home</button>
+                <button class="settings-nav-btn" data-tab="system" onclick="switchSettingsTab('system', this)">💻 System</button>
+                <button class="settings-nav-btn" data-tab="personalize" onclick="switchSettingsTab('personalize', this)">🎨 Personalization</button>
+                <button class="settings-nav-btn" data-tab="about" onclick="switchSettingsTab('about', this)">ℹ️ About</button>
             </div>
-
-            <!-- Main Settings Dashboard Viewport -->
-            <div class="settings-content" style="flex-grow: 1; padding: 22px; overflow-y: auto;">
-
-                <!-- Tab 1: Look & Feel (Personalization) -->
-                <div id="set-tab-personalize" class="settings-pane">
-                    <h3 style="margin-top:0; margin-bottom:18px; font-weight: 600; color:var(--text-muted)">Look & Feel
-                    </h3>
-
-                    <label style="display:block; margin-bottom:10px; font-size:0.85rem; font-weight:600; color:var(--text-muted);">Choose Wallpaper (Home &amp; Lock Screen)</label>
-                    <div class="wallpaper-presets"
-                        style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px;">
-                        <div class="wp-card wp-hd-1" onclick="selectPresetWallpaper('hd-aurora', this)" title="Aurora Borealis 4K"><span>Aurora</span></div>
-                        <div class="wp-card wp-hd-2" onclick="selectPresetWallpaper('hd-nebula', this)" title="Cosmic Nebula 4K"><span>Nebula</span></div>
-                        <div class="wp-card wp-hd-3" onclick="selectPresetWallpaper('hd-kyoto', this)" title="Kyoto Blossom 4K"><span>Blossom</span></div>
-                        <div class="wp-card wp-hd-4" onclick="selectPresetWallpaper('hd-ocean', this)" title="Deep Ocean Glass"><span>Ocean</span></div>
-                        <div class="wp-card wp-hd-5" onclick="selectPresetWallpaper('hd-sunset', this)" title="Warm Horizon"><span>Horizon</span></div>
-                        <div class="wp-card wp-hd-6" onclick="selectPresetWallpaper('hd-obsidian', this)" title="Obsidian Studio"><span>Obsidian</span></div>
+            <div class="settings-content soma-set-content">
+                <div id="set-tab-home" class="settings-pane">
+                    <div class="soma-set-hero">
+                        <div id="set-home-avatar" class="soma-set-avatar">👤</div>
+                        <div>
+                            <div id="set-home-name" class="soma-set-hero-name">Soma User</div>
+                            <div class="soma-set-hero-sub">Soma OS · <span id="set-home-theme-label">Theme active</span></div>
+                        </div>
                     </div>
-
-                    <label
-                        style="display:block; margin-bottom:10px; font-size:0.85rem; font-weight:600; color:var(--text-muted);">Appearance
-                        Mode</label>
-                    <button onclick="toggleTheme()"
-                        style="padding: 10px 18px; background: var(--accent-color, #00b894); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight:600; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(0,184,148,0.2);">
-                        Switch Light / Dark Theme
-                    </button>
+                    <div class="soma-set-quick-grid">
+                        <button class="soma-set-quick-card" onclick="openSettingsQuickTab('personalize')"><span class="sq-ico">🎨</span><b>Personalization</b><small>Theme &amp; desktop wallpaper</small></button>
+                        <button class="soma-set-quick-card" onclick="openSettingsQuickTab('system')"><span class="sq-ico">💻</span><b>System</b><small>Network, battery &amp; storage</small></button>
+                        <button class="soma-set-quick-card" onclick="openSettingsQuickTab('about')"><span class="sq-ico">ℹ️</span><b>About</b><small>Version &amp; OS info</small></button>
+                    </div>
                 </div>
-
-                <!-- Tab 2: About Device (System Info) -->
                 <div id="set-tab-system" class="settings-pane" style="display:none;">
-                    <h3 style="margin-top:0; margin-bottom:18px; font-weight: 600;color:var(--text-muted)">About Device
-                    </h3>
-
-                    <div
-                        style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom:1px solid rgba(0,0,0,0.06);">
-                        <div>
-                            <div style="font-weight:600;color: var(--text-muted);">Operating System</div>
-                            <div style="font-size:0.8rem; color:var(--text-muted);">Your personal web desktop workspace
-                            </div>
+                    <h3 class="soma-set-heading">System</h3>
+                    <div class="soma-set-row"><div><b>Connection</b><small>Live browser network status</small></div><span id="set-sys-net" class="soma-set-pill">Checking...</span></div>
+                    <div class="soma-set-row"><div><b>Battery</b><small>Device power status</small></div><span id="set-sys-bat" class="soma-set-pill">—</span></div>
+                    <div class="soma-set-row"><div><b>Display</b><small>Viewport resolution</small></div><span id="set-sys-res" class="soma-set-pill">—</span></div>
+                    <div class="soma-set-row"><div><b>Local Storage</b><small>Saved settings, notes &amp; chats</small></div><span id="set-sys-storage" class="soma-set-pill">—</span></div>
+                </div>
+                <div id="set-tab-personalize" class="settings-pane" style="display:none;">
+                    <h3 class="soma-set-heading">Personalization</h3>
+                    <div class="soma-set-subcard">
+                        <div class="soma-set-subhead"><b>Theme</b><small>Applies across windows, taskbar &amp; apps</small></div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                            <button onclick="toggleTheme()" class="soma-set-primary-btn">🌓 Switch Light / Dark Theme</button>
                         </div>
-                        <div style="font-weight:600; color: var(--text-muted);">Soma OS</div>
                     </div>
-
-                    <div
-                        style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom:1px solid rgba(0,0,0,0.06);">
-                        <div>
-                            <div style="font-weight:600; color:var(--text-muted)">Terminal Driver</div>
-                            <div style="font-size:0.8rem; color:var(--text-muted);">Handles user commands & actions
-                            </div>
+                    <div class="soma-set-subcard" style="margin-top:14px;">
+                        <div class="soma-set-subhead"><b>Wallpaper</b><small>Desktop background only</small></div>
+                        <div class="wallpaper-presets" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0;">
+                            <div class="wp-card wp-hd-1" onclick="selectPresetWallpaper('hd-aurora', this)" title="Aurora"><span>Aurora</span></div>
+                            <div class="wp-card wp-hd-2" onclick="selectPresetWallpaper('hd-nebula', this)" title="Nebula"><span>Nebula</span></div>
+                            <div class="wp-card wp-hd-3" onclick="selectPresetWallpaper('hd-kyoto', this)" title="Blossom"><span>Blossom</span></div>
+                            <div class="wp-card wp-hd-4" onclick="selectPresetWallpaper('hd-ocean', this)" title="Ocean"><span>Ocean</span></div>
+                            <div class="wp-card wp-hd-5" onclick="selectPresetWallpaper('hd-sunset', this)" title="Horizon"><span>Horizon</span></div>
+                            <div class="wp-card wp-hd-6" onclick="selectPresetWallpaper('hd-obsidian', this)" title="Obsidian"><span>Obsidian</span></div>
                         </div>
-                        <div style="font-family: monospace; font-weight:600; color:var(--accent-color, #00b894);">
-                            Hridaya CLI Engine</div>
-                    </div>
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0;">
-                        <div>
-                            <div style="font-weight:600;color: var(--text-muted);">System Version</div>
-                            <div style="font-size:0.8rem; color:var(--text-muted);">Current installed release</div>
-                        </div>
-                        <div style="font-family: monospace; color: var(--text-muted);">v2.1 (Stable)</div>
+                        <button onclick="restoreDefaultWallpaper()" class="soma-set-ghost-btn">↺ Restore Default Wallpaper</button>
                     </div>
                 </div>
-
-
-
-
-                <!-- Tab 3: Installed Apps -->
-                <div id="set-tab-apps" class="settings-pane" style="display:none;">
-                    <h3 style="margin-top:0; margin-bottom:8px; font-weight: 600; color:var(--text-muted)">Installed
-                        Apps</h3>
-                    <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:18px;">Applications available in
-                        your Soma workspace:</p>
-
-                    <div style="display:flex; flex-direction:column; gap:10px;">
-                        <div
-                            style="display:flex; align-items:center; gap:12px; padding:10px; background:rgba(0,0,0,0.02); border-radius:8px; border: 1px solid rgba(0,0,0,0.04);">
-                            <span style="font-size:1.4rem;">🎵</span>
-                            <div>
-                                <strong style="font-size:0.85rem;color:var(--text-muted)">Soma Audio Player</strong><br>
-                                <span style="font-size:0.75rem; color:var(--text-muted);">Play background tracks and
-                                    sound effects.</span>
-                            </div>
-                        </div>
-
-                        <div
-                            style="display:flex; align-items:center; gap:12px; padding:10px; background:rgba(0,0,0,0.02); border-radius:8px; border: 1px solid rgba(0,0,0,0.04);">
-                            <span style="font-size:1.4rem;">🎬</span>
-                            <div>
-                                <strong style="font-size:0.85rem;color: var(--text-muted);">Soma Cinema</strong><br>
-                                <span style="font-size:0.75rem; color:var(--text-muted);">Watch videos and stream custom
-                                    media links.</span>
-                            </div>
-                        </div>
-
-                        <div
-                            style="display:flex; align-items:center; gap:12px; padding:10px; background:rgba(0,0,0,0.02); border-radius:8px; border: 1px solid rgba(0,0,0,0.04);">
-                            <span style="font-size:1.4rem;">🎨</span>
-                            <div>
-                                <strong style="font-size:0.85rem;color: var(--text-muted);">Soma Paint</strong><br>
-                                <span style="font-size:0.75rem; color:var(--text-muted);">Simple canvas tool for quick
-                                    drawing and sketching.</span>
-                            </div>
-                        </div>
-
-                        <div
-                            style="display:flex; align-items:center; gap:12px; padding:10px; background:rgba(0,0,0,0.02); border-radius:8px; border: 1px solid rgba(0,0,0,0.04);">
-                            <span style="font-size:1.4rem;">📝</span>
-                            <div>
-                                <strong style="font-size:0.85rem;color: var(--text-muted);">Notepad Editor</strong><br>
-                                <span style="font-size:0.75rem; color:var(--text-muted);">Create, open, and save text
-                                    notes.</span>
-                            </div>
-                        </div>
-
-                        <div
-                            style="display:flex; align-items:center; gap:12px; padding:10px; background:rgba(0,0,0,0.02); border-radius:8px; border: 1px solid rgba(0,0,0,0.04);">
-                            <span style="font-size:1.4rem;color: var(--text-muted);">🕹️</span>
-                            <div>
-                                <strong style="font-size:0.85rem;">Retro Snake Arcade</strong><br>
-                                <span style="font-size:0.75rem; color:var(--text-muted);">Classic mini-game for quick
-                                    breaks.</span>
-                            </div>
-                        </div>
-                    </div>
+                <div id="set-tab-about" class="settings-pane" style="display:none;">
+                    <h3 class="soma-set-heading">About</h3>
+                    <div class="soma-set-row"><div><b>Name</b><small>Desktop workspace</small></div><span class="soma-set-pill">Soma OS</span></div>
+                    <div class="soma-set-row"><div><b>Version</b><small>Current release</small></div><span class="soma-set-pill">Version 5</span></div>
+                    <div class="soma-set-row"><div><b>Creator</b><small>Built by</small></div><span class="soma-set-pill">Mohith</span></div>
+                    <div class="soma-set-row"><div><b>Storage</b><small>Saved inside your browser</small></div><span class="soma-set-pill">Local Storage</span></div>
                 </div>
-
             </div>
         </div>
     </div>
-
 
     <!-- 🌙 SOMA AI (CHAT SIDEBAR + LIVE MOON VOICE BUTTON) -->
     <div id="app-soma-ai" class="window hidden soma-ai-window" style="top: 9%; left: 18%; width: 720px; height: 540px;"
@@ -1004,17 +910,18 @@
         <div class="window-header" onmousedown="dragStart(event, 'app-kanban')">
             <div class="header-left">
                 <span class="window-dot" style="background: #00b894;"></span>
-                <span>Soma Tasks</span>
+                <span>Soma Tasks <span id="tasks-count-pill" class="soma-video-count-pill">0</span></span>
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-kanban')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-kanban')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-kanban')">✕</button>
             </div>
         </div>
         <div class="window-body-container"
             style="padding: 15px; display: flex; flex-direction: column; gap: 10px; height: calc(100% - 38px); background: var(--sidebar-bg);">
             <div style="display: flex; gap: 8px;">
-                <input type="text" id="kanban-task-input" placeholder="Add a new workflow task..."
+                <input type="text" id="kanban-task-input" placeholder="Add a new task..." onkeydown="if(event.key==='Enter') addSomaTask()"
                     style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.1); background: var(--card-bg); color: var(--text-color); font-size: 0.85rem;">
                 <button onclick="addSomaTask()"
                     style="padding: 8px 16px; background: var(--accent-color); color: white; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">Add</button>
@@ -1196,41 +1103,28 @@
         </div>
     </div>
 
-    <!-- ♟️ 2D NEON CHESS WINDOW -->
-    <div id="app-chess" class="window hidden" style="top: 10%; left: 20%; width: 520px; height: 580px;">
+    <!-- ♟️ SOMA CHESS -->
+    <div id="app-chess" class="window hidden" style="top: 10%; left: 20%; width: 520px; height: 590px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-chess')">
             <div class="header-left">
                 <span class="window-dot" style="background: #00cec9;"></span>
-                <span>Soma Neon Chess v1.0</span>
+                <span>Soma Chess</span>
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-chess')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-chess')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-chess')">✕</button>
             </div>
         </div>
-
-        <div class="window-body-container"
-            style="padding: 15px; background: #0f172a; height: calc(100% - 38px); display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box;">
-
-            <!-- Status Bar & Actions -->
-            <div
-                style="width: 100%; display: flex; justify-content: space-between; align-items: center; color: #a29bfe; font-size: 0.85rem; font-weight: bold; margin-bottom: 5px;">
-                <span id="chess-status">Turn: White (Player)</span>
-                <button onclick="resetChessGame()"
-                    style="background: rgba(108, 92, 231, 0.2); border: 1px solid #6c5ce7; color: #a29bfe; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.75rem;">🔄
-                    Reset Matrix</button>
+        <div class="window-body-container soma-chess-shell">
+            <div class="soma-chess-topbar">
+                <span id="chess-status" class="soma-chess-pill">Turn: White (Player)</span>
+                <button class="soma-chess-reset-btn" onclick="resetChessGame()">↻ New Game</button>
             </div>
-
-            <!-- 8x8 Chessboard Grid -->
-            <div id="chess-board"
-                style="width: 400px; height: 400px; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); border: 2px solid #6c5ce7; border-radius: 8px; box-shadow: 0 0 15px rgba(108, 92, 231, 0.3); overflow: hidden;">
+            <div class="soma-chess-stage">
+                <div id="chess-board" class="soma-chess-board"></div>
             </div>
-
-            <!-- Game Info Footer -->
-            <div
-                style="width: 100%; font-size: 0.75rem; color: #64748b; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
-                <span>Interactive 2D Cyber-Grid Engine • Local Save Sync</span>
-            </div>
+            <div class="soma-chess-footer">2-Player Local Board · Saved automatically</div>
         </div>
     </div>
 
@@ -1365,73 +1259,85 @@
 
     <!-- 🌐 SOMA BROWSER WINDOW -->
 <!-- 🌐 SOMA BROWSER WINDOW -->
-<div id="app-browser" class="window hidden" style="width: 780px; height: 520px;">
-    <!-- Window Header -->
+<div id="app-browser" class="window hidden" style="top: 8%; left: 16%; width: 820px; height: 550px;">
     <div class="window-header" onmousedown="dragStart(event, 'app-browser')">
         <div class="header-left">
             <span class="window-dot" style="background: #38bdf8;"></span>
-            <span>Soma Web Browser</span>
+            <span>Soma Browser</span>
         </div>
         <div class="window-controls">
             <button class="control-btn min-btn" onclick="minimizeApp('app-browser')">─</button>
-            <button class="control-btn min-btn" onclick="maximizeApp('app-browser')">🗖</button>
+            <button class="control-btn max-btn" onclick="maximizeApp('app-browser')" title="Maximize">🗖</button>
             <button class="control-btn close-btn" onclick="closeApp('app-browser')">✕</button>
         </div>
     </div>
 
-    <!-- Browser Controls & Address Bar -->
-    <div class="browser-nav-container" style="background:var(--card-bg); padding: 8px 12px; border-bottom: 1px solid var(--sidebar-bg); display: flex; gap: 8px; align-items: center;">
+    <!-- Top Address Bar (soma.com / soma.com/query) -->
+    <div class="browser-nav-container soma-browser-topbar">
         <button class="browser-btn" onclick="goSomaHome()" title="Soma Home">🏠</button>
-        <button class="browser-btn" onclick="reloadSomaBrowser()" title="Reload Page">🔄</button>
-
-        <input type="text" id="browser-url-bar" value="soma://home" 
-               onkeydown="if(event.key === 'Enter') navigateSomaBrowser()"
-               style="flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--card-bg); background:var(--card-hover); color: var(--text-color); font-size: 0.85rem; outline: none;" 
-               placeholder="Search Wikipedia or enter site URL...">
-
-        <button class="browser-go-btn" onclick="navigateSomaBrowser()" style="padding: 8px 16px; background: var(--accent-color); color:var(--text-color); border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">Go</button>
-        <button class="browser-btn" onclick="openInExternalTab()" title="Open in real browser tab">↗️</button>
+        <button class="browser-btn" onclick="reloadSomaBrowser()" title="Reload">🔄</button>
+        <div class="soma-url-wrap">
+            <input type="text" id="browser-url-bar" value="soma.com"
+                oninput="toggleBrowserClearBtn()"
+                onkeydown="if(event.key === 'Enter') navigateSomaBrowser()"
+                placeholder="Search Soma or enter URL..." />
+            <button id="browser-clear-btn" class="soma-url-clear hidden" onclick="clearBrowserSearch()" title="Clear">✕</button>
+        </div>
+        <button class="browser-go-btn soma-browser-go" onclick="navigateSomaBrowser()">Go</button>
+        <button class="browser-btn" onclick="openInExternalTab()" title="Open in new tab">↗️</button>
+        <div id="browser-profile-chip" class="soma-browser-avatar" title="Soma User">👤</div>
     </div>
 
-    <!-- View Container: Home Page vs Iframe -->
-    <div style="position: relative; width: 100%; height: calc(100% - 48px); background:var(--sidebar-bg); overflow: hidden;">
-        
-        <!-- 🌙 SOMA CUSTOM HOME SCREEN -->
-        <div id="soma-browser-home" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; width: 100%; padding: 20px; box-sizing: border-box; text-align: center;">
-            
-            <!-- Branding: Center Moon + SOMA Logo -->
-            <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 24px;">
-                <div style="font-size: 54px; filter: drop-shadow(0 0 18px var(--sidebar-bg)); animation: floatMoon 3s ease-in-out infinite;">🌙</div>
-                <div style="font-size: 42px; font-weight: 800; letter-spacing: 4px; color:var(--text-color); font-family: sans-serif;">SOMA</div>
+    <!-- Main Browser Viewport -->
+    <div class="soma-browser-viewport">
+        <!-- Home View -->
+        <div id="soma-browser-home" class="soma-browser-home">
+            <div class="soma-browser-brand">
+                <span class="soma-b-moon">🌙</span>
+                <span class="soma-b-logo">SOMA</span>
             </div>
-
-            <!-- Home Page Search Box -->
-            <div style="width: 100%; max-width: 480px; position: relative; margin-bottom: 20px;">
-                <input type="text" id="soma-home-search-input" 
-                       onkeydown="if(event.key === 'Enter') executeHomeSearch()"
-                       placeholder="Search the web with Soma Search..." 
-                       style="    width: 100%;
-    padding: 14px 20px;
-    border-radius: 28px;
-    border: 1px solid var(--sidebar-bg);
-    background: var(--card-bg);
-    color: var(--text-color);
-    font-size: 0.95rem;
-    outline: none;
-    box-shadow: var(--sidebar-bg);
-    box-sizing: border-box;">
-                <button onclick="executeHomeSearch()" style="position: absolute; right: 8px; top: 6px; bottom: 6px; padding: 0 18px; border-radius: 20px; border: none; background:var(--card-hover); color:var(--text-color); font-weight: bold; cursor: pointer;">Search</button>
+            <div class="soma-home-search-wrap">
+                <input type="text" id="soma-home-search-input"
+                    onkeydown="if(event.key === 'Enter') executeHomeSearch()"
+                    placeholder="Search the web with Soma AI Overview..." />
+                <button onclick="executeHomeSearch()">Search</button>
             </div>
-
-            <!-- Speed Dial Quick Links -->
-            <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+            <div class="soma-browser-chips">
+                <button class="bookmark-chip" onclick="loadWebPage('Soma OS')">🌙 Soma OS</button>
                 <button class="bookmark-chip" onclick="openBookmark('https://en.m.wikipedia.org')">🌐 Wikipedia</button>
-                <button class="bookmark-chip" onclick="openBookmark('https://archive.org')">🏛️ Internet Archive</button>
-                <button class="bookmark-chip" onclick="openBookmark('https://html5games.com')">🕹️ Web Games</button>
+                <button class="bookmark-chip" onclick="openBookmark('https://archive.org')">🏛️ Archive</button>
+                <button class="bookmark-chip" onclick="openBookmark('https://html5games.com')">🕹️ Games</button>
             </div>
         </div>
 
-        <!-- External Web View Iframe (Hidden by default when on Home Page) -->
+        <!-- Search Results View (Inline search bar + tabs + Soma AI Overview + 4-5 links) -->
+        <div id="soma-search-results" class="soma-search-results hidden">
+            <div class="soma-sr-search-row">
+                <input type="text" id="soma-results-search-input"
+                    onkeydown="if(event.key === 'Enter') executeResultsSearch()"
+                    placeholder="Search again..." />
+                <button onclick="executeResultsSearch()">Search</button>
+            </div>
+
+            <div class="soma-sr-tabs">
+                <button id="sr-tab-all" class="soma-sr-tab active" onclick="filterSomaSearchView('all')">All</button>
+                <button id="sr-tab-overview" class="soma-sr-tab" onclick="filterSomaSearchView('overview')">Overview</button>
+                <button id="sr-tab-links" class="soma-sr-tab" onclick="filterSomaSearchView('links')">Links</button>
+                <span id="soma-search-query-pill" class="soma-sr-query-pill"></span>
+            </div>
+
+            <div id="soma-ai-overview-card" class="soma-ai-overview-card">
+                <div class="soma-ov-head">
+                    <span>🌙 <b>Soma AI Overview</b></span>
+                    <button class="soma-ov-listen" onclick="speakSomaOverview()" title="Listen">🔊 Listen</button>
+                </div>
+                <p id="soma-overview-text" class="soma-ov-text">Searching...</p>
+            </div>
+
+            <div id="soma-search-links-list" class="soma-search-links-list"></div>
+        </div>
+
+        <!-- External Website Iframe -->
         <iframe id="soma-iframe" class="hidden" style="width: 100%; height: 100%; border: none; background: #ffffff;"></iframe>
     </div>
 </div>
@@ -1473,55 +1379,131 @@
     </div>
 </div>
 
-    <div id="start-menu" class="start-menu hidden">
-        <div class="start-menu-sidebar">
-            <div class="start-user-profile">
-                <div class="start-avatar">🌸</div>
-                <div class="start-user-info">
-                    <div class="start-username">Creator</div>
-                    <div class="start-status">Online</div>
-                </div>
+        <!-- 🌤️ SOMA WEATHER -->
+    <div id="app-weather" class="window hidden" style="top: 13%; left: 28%; width: 420px; height: 500px;">
+        <div class="window-header" onmousedown="dragStart(event, 'app-weather')">
+            <div class="header-left">
+                <span class="window-dot" style="background: #38bdf8;"></span>
+                <span>Weather</span>
             </div>
-            <div class="start-sidebar-links">
-                <div class="start-link-item" onclick="openWindow('my-space'); toggleStartMenu();">📂 My Personal
-                    Space</div>
-                <div class="start-link-item" onclick="openWindow('computer'); toggleStartMenu();">💻 Core Computer
-                </div>
-                <div class="start-link-item" onclick="openWindow('recycle-bin'); toggleStartMenu();">🗑️ Recycle Bin
-                </div>
-            </div>
-            <div class="start-sidebar-footer">
-                <button class="start-footer-btn" onclick="lockSystemAuth()">🔒 Lock System</button>
+            <div class="window-controls">
+                <button class="control-btn min-btn" onclick="minimizeApp('app-weather')">─</button>
+                <button class="control-btn max-btn" onclick="maximizeApp('app-weather')" title="Maximize">🗖</button>
+                <button class="control-btn close-btn" onclick="closeApp('app-weather')">✕</button>
             </div>
         </div>
-        <div class="start-menu-apps">
-            <div class="apps-section-title">Pinned Applications</div>
-            <div class="apps-list-grid">
-                <div class="app-item" onclick="openApp('app-notepad'); toggleStartMenu();">
-                    <span class="app-icon">📝</span> Notepad Editor
+        <div class="window-body-container soma-weather-shell">
+            <div class="soma-weather-search">
+                <input type="text" id="weather-city-input" placeholder="Search city (e.g. Nellore, London)..."
+                    onkeydown="if(event.key==='Enter') searchSomaWeatherCity()" autocomplete="off" />
+                <button class="soma-weather-search-btn" onclick="searchSomaWeatherCity()" title="Search"><i class="fas fa-search"></i></button>
+            </div>
+
+            <div class="soma-weather-hero">
+                <div id="weather-icon" class="soma-weather-ico">🌤️</div>
+                <div class="soma-weather-main">
+                    <div id="weather-temp" class="soma-weather-temp">--°C</div>
+                    <div id="weather-city" class="soma-weather-city">Loading...</div>
+                    <div id="weather-desc" class="soma-weather-desc">Fetching forecast</div>
                 </div>
-                <div class="app-item" onclick="openApp('app-terminal'); toggleStartMenu();">
-                    <span class="app-icon">🕊️</span> Hridaya Terminal
+            </div>
+
+            <div class="soma-weather-stats">
+                <div class="soma-w-stat"><small>High / Low</small><b id="weather-hl">--° / --°</b></div>
+                <div class="soma-w-stat"><small>Humidity</small><b id="weather-humidity">--%</b></div>
+                <div class="soma-w-stat"><small>Wind</small><b id="weather-wind">-- km/h</b></div>
+            </div>
+
+            <div class="soma-w-forecast-label">5-Day Forecast</div>
+            <div id="weather-forecast-row" class="soma-weather-forecast"></div>
+        </div>
+    </div>
+
+    <div id="start-menu" class="start-menu soma-start-v2 hidden">
+        <div class="soma-sm-search-wrap">
+            <span class="soma-sm-search-ico">🔍</span>
+            <input type="text" id="start-menu-search" placeholder="Search apps..." oninput="filterStartMenuApps(this.value)" autocomplete="off" />
+        </div>
+
+        <div class="soma-sm-section-label">Pinned Apps</div>
+        <div class="soma-sm-grid" id="start-menu-apps-grid">
+            <button class="soma-sm-tile" data-name="my space files explorer folders" onclick="openWindow('my-space'); toggleStartMenu();"><span>📂</span><small>My Space</small></button>
+            <button class="soma-sm-tile" data-name="notepad notes editor" onclick="openApp('app-notepad'); toggleStartMenu();"><span>📝</span><small>Notepad</small></button>
+            <button class="soma-sm-tile" data-name="terminal cmd console" onclick="openApp('app-terminal'); toggleStartMenu();"><span>🕊️</span><small>Terminal</small></button>
+            <button class="soma-sm-tile" data-name="calculator math" onclick="openApp('app-calculator'); toggleStartMenu();"><span>🧮</span><small>Calculator</small></button>
+            <button class="soma-sm-tile" data-name="calendar events date" onclick="openApp('app-calendar'); initSomaCalendar(); toggleStartMenu();"><span>📅</span><small>Calendar</small></button>
+            <button class="soma-sm-tile" data-name="world clock timer stopwatch" onclick="openApp('app-clock'); toggleStartMenu();"><span>⏱️</span><small>Clock</small></button>
+            <button class="soma-sm-tile" data-name="photos pictures gallery" onclick="openApp('app-pictures'); toggleStartMenu();"><span>🖼️</span><small>Photos</small></button>
+            <button class="soma-sm-tile" data-name="music player audio studio" onclick="openApp('app-music'); toggleStartMenu();"><span>🎵</span><small>Music</small></button>
+            <button class="soma-sm-tile" data-name="video player cinema" onclick="openApp('app-video'); toggleStartMenu();"><span>🎬</span><small>Videos</small></button>
+            <button class="soma-sm-tile" data-name="mini game snake" onclick="openApp('app-game'); toggleStartMenu();"><span>🕹️</span><small>Mini-Game</small></button>
+            <button class="soma-sm-tile" data-name="settings theme wallpaper" onclick="openApp('app-settings'); toggleStartMenu();"><span>⚙️</span><small>Settings</small></button>
+            <button class="soma-sm-tile" data-name="paint draw canvas" onclick="openApp('app-paint'); toggleStartMenu();"><span>🎨</span><small>Paint</small></button>
+            <button class="soma-sm-tile" data-name="camera photo video" onclick="openCameraApp('app-camera'); toggleStartMenu();"><span>📸</span><small>Camera</small></button>
+            <button class="soma-sm-tile" data-name="tasks todo kanban" onclick="openApp('app-kanban'); toggleStartMenu();"><span>📋</span><small>Tasks</small></button>
+            <button class="soma-sm-tile" data-name="store apps" onclick="openApp('app-soma-store'); toggleStartMenu();"><span>🛍️</span><small>Store</small></button>
+            <button class="soma-sm-tile" data-name="soma ai assistant chat" onclick="openApp('app-soma-ai'); toggleStartMenu();"><span>🌙</span><small>Soma AI</small></button>
+            <button class="soma-sm-tile" data-name="browser web search" onclick="openApp('app-browser'); toggleStartMenu();"><span>🌐</span><small>Browser</small></button>
+            <button class="soma-sm-tile" data-name="weather forecast temperature" onclick="openApp('app-weather'); loadSomaWeather(); toggleStartMenu();"><span>🌤️</span><small>Weather</small></button>
+        </div>
+
+        <div id="start-menu-no-match" class="soma-sm-empty hidden">No matching apps found</div>
+
+        <div class="soma-sm-footer">
+            <div class="soma-sm-user">
+                <span id="start-user-avatar" class="soma-sm-avatar start-avatar">👨‍💻</span>
+                <div>
+                    <div id="start-user-name" class="soma-sm-name start-username">Creator</div>
+                    <div class="soma-sm-status">Online</div>
                 </div>
-                <div class="app-item" onclick="openApp('app-calculator'); toggleStartMenu();">
-                    <span class="app-icon">🧮</span> Calculator
-                </div>
-                <div class="app-item" onclick="openApp('app-clock'); toggleStartMenu();">
-                    <span class="app-icon">⏱️</span> World Clock
-                </div>
-                <div class="app-item" onclick="toggleTheme(); toggleStartMenu();">
-                    <span class="app-icon">🌓</span> Switch Theme Mode
-                </div>
+            </div>
+            <div class="soma-sm-actions">
+                <button class="soma-sm-icon-btn" title="Settings" onclick="openApp('app-settings'); toggleStartMenu();"><i class="fas fa-cog"></i></button>
+                <button class="soma-sm-icon-btn" title="Lock" onclick="lockSystemAuth();"><i class="fas fa-lock"></i></button>
             </div>
         </div>
     </div>
+
+    <!-- 🎛️ SOMA CONTROL CENTER -->
+    <div id="soma-control-center" class="soma-cc hidden">
+        <div class="soma-cc-header">
+            <span>Control Center</span>
+            <span id="cc-battery-badge" class="soma-cc-bat"><i class="fas fa-battery-three-quarters"></i> —</span>
+        </div>
+        <div class="soma-cc-grid">
+            <button type="button" class="soma-cc-tile" id="cc-wifi-tile" onclick="refreshControlCenterStatus()">
+                <i class="fas fa-wifi cc-ico"></i>
+                <div><b>Wi-Fi</b><small id="cc-wifi-label">Online</small></div>
+            </button>
+            <button type="button" class="soma-cc-tile" id="cc-night-tile" onclick="toggleTheme(); refreshControlCenterStatus();">
+                <i class="fas fa-moon cc-ico"></i>
+                <div><b>Night Mode</b><small id="cc-night-label">Off</small></div>
+            </button>
+            <button type="button" class="soma-cc-tile" onclick="lockSystemAuth(); toggleControlCenter(false);">
+                <i class="fas fa-lock cc-ico"></i>
+                <div><b>Lock</b><small>Secure screen</small></div>
+            </button>
+            <button type="button" class="soma-cc-tile" onclick="location.reload()">
+                <i class="fas fa-redo-alt cc-ico"></i>
+                <div><b>Restart</b><small>Reload Soma OS</small></div>
+            </button>
+        </div>
+        <div class="soma-cc-slider-card">
+            <div class="soma-cc-slider-top">
+                <span><i class="fas fa-sun" style="margin-right:5px;"></i>Brightness</span>
+                <b id="cc-brightness-val">100%</b>
+            </div>
+            <input type="range" id="cc-brightness-slider" min="35" max="100" value="100" oninput="setSomaBrightness(this.value)" />
+        </div>
+    </div>
+    <div id="soma-brightness-overlay" class="soma-brightness-overlay"></div>
 
     <div class="taskbar">
         <button class="start-menu-btn" onclick="toggleStartMenu()">🌙</button>
         <div class="taskbar-center" id="taskbar-apps"></div>
         <div class="taskbar-right">
             <button id="theme-toggle" onclick="toggleTheme()">🌓 Theme</button>
-            <div class="hardware-status"
+            <div class="hardware-status" id="taskbar-cc-trigger" onclick="toggleControlCenter()" title="Control Center"
                 style="display: flex; align-items: center; gap: 12px; font-size: 0.8rem; color: var(--text-color); margin-right: 5px; cursor: pointer;">
                 <i class="fas fa-wifi" id="sys-wifi" title="Checking network..."></i>
                 <i class="fas fa-volume-up" id="sys-sound" title="Sound: Active"></i>

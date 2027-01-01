@@ -1767,7 +1767,7 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
     border: none;
     border-radius: 12px;
     cursor: pointer;
-    box-shadow: 0 8px 20px rgba(255, 179, 198, 0.4);
+    box-shadow: 0 8px 20px rgba(167, 139, 250, 0.4);
     transition: all 0.2s;
 }
 .wizard-submit-btn:hover {
@@ -1860,7 +1860,7 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
 .calendar-day-node.current-today {
     background: var(--accent-color) !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 12px rgba(255, 179, 198, 0.4);
+    box-shadow: 0 4px 12px rgba(167, 139, 250, 0.4);
 }
 .dark-theme .calendar-day-node.current-today {
     color: #120c0d !important;
@@ -4482,4 +4482,1037 @@ body, html { width: 100%; height: 100%; overflow: hidden; }
 
 .window.maximized .soma-resize-handle {
     display: none !important;
+}
+
+/* Modern Start Menu v2 */
+.soma-start-v2 {
+    width: 390px !important;
+    max-width: calc(100vw - 24px);
+    height: auto !important;
+    padding: 16px !important;
+    border-radius: 22px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--panel-bg, rgba(15,23,42,0.88)) !important;
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255,255,255,0.16) !important;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.42) !important;
+}
+.soma-start-v2.hidden { display: none !important; }
+.soma-sm-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px solid rgba(255,255,255,0.12);
+}
+.soma-sm-search-wrap input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-color);
+    font-size: 0.86rem;
+}
+.soma-sm-section-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-left: 4px;
+}
+.soma-sm-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    max-height: 290px;
+    overflow-y: auto;
+}
+.soma-sm-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 4px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+.soma-sm-tile:hover {
+    background: var(--card-bg, rgba(255,255,255,0.12));
+    border-color: rgba(255,255,255,0.14);
+}
+.soma-sm-tile span { font-size: 1.45rem; line-height: 1; }
+.soma-sm-tile small { font-size: 0.72rem; font-weight: 500; white-space: nowrap; }
+.soma-sm-empty { text-align: center; font-size: 0.8rem; color: var(--text-muted); padding: 18px 0; }
+.soma-sm-empty.hidden { display: none; }
+.soma-sm-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+}
+.soma-sm-user { display: flex; align-items: center; gap: 10px; }
+.soma-sm-avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(108,92,231,0.22);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.15rem;
+}
+.soma-sm-name { font-size: 0.84rem; font-weight: 700; color: var(--text-color); }
+.soma-sm-status { font-size: 0.7rem; color: #34d399; }
+.soma-sm-actions { display: flex; gap: 6px; }
+.soma-sm-icon-btn {
+    width: 32px; height: 32px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    color: var(--text-color);
+    cursor: pointer; font-size: 0.88rem;
+}
+
+/* Soma Control Center */
+.soma-cc {
+    position: fixed; bottom: 65px; right: 12px;
+    width: 310px; max-width: calc(100vw - 24px);
+    padding: 14px; border-radius: 20px;
+    background: var(--panel-bg, rgba(15,23,42,0.9));
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.42);
+    z-index: 8200; color: var(--text-color);
+    display: flex; flex-direction: column; gap: 12px;
+}
+.soma-cc.hidden { display: none; }
+.soma-cc-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 700; padding: 0 2px; }
+.soma-cc-bat { font-size: 0.74rem; padding: 3px 8px; border-radius: 999px; background: var(--card-bg, rgba(255,255,255,0.1)); }
+.soma-cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.soma-cc-tile {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    border-radius: 14px; border: 1px solid rgba(255,255,255,0.12);
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    color: var(--text-color); cursor: pointer; text-align: left;
+}
+.soma-cc-tile.active { background: rgba(108,92,231,0.28); border-color: rgba(167,139,250,0.55); }
+.soma-cc-tile .cc-ico { width: 22px; text-align: center; font-size: 1.05rem; }
+.soma-cc-tile b { display: block; font-size: 0.8rem; }
+.soma-cc-tile small { display: block; font-size: 0.7rem; color: var(--text-muted); }
+.soma-cc-slider-card {
+    padding: 10px 12px; border-radius: 14px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px solid rgba(255,255,255,0.1);
+}
+.soma-cc-slider-top { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 6px; }
+#cc-brightness-slider { width: 100%; accent-color: var(--accent-color, #6c5ce7); cursor: pointer; }
+.soma-brightness-overlay {
+    position: fixed; inset: 0; background: #000; opacity: 0;
+    pointer-events: none; z-index: 9998; transition: opacity 0.12s ease;
+}
+#taskbar-cc-trigger:hover { background: rgba(255,255,255,0.12); border-radius: 10px; }
+
+/* Four-Sided + Corner Window Resize Handles (inside border, never clipped) */
+.soma-resize-edge { position: absolute; z-index: 60; background: transparent; transition: background 0.14s ease; }
+.soma-resize-edge:hover { background: rgba(108, 92, 231, 0.26); }
+.soma-resize-n { top: 0; left: 20px; right: 20px; height: 10px; cursor: ns-resize; border-radius: 0 0 6px 6px; }
+.soma-resize-s { bottom: 0; left: 20px; right: 20px; height: 10px; cursor: ns-resize; border-radius: 6px 6px 0 0; }
+.soma-resize-e { right: 0; top: 20px; bottom: 20px; width: 10px; cursor: ew-resize; border-radius: 6px 0 0 6px; }
+.soma-resize-w { left: 0; top: 20px; bottom: 20px; width: 10px; cursor: ew-resize; border-radius: 0 6px 6px 0; }
+.soma-resize-ne { top: 0; right: 0; width: 20px; height: 20px; cursor: nesw-resize; z-index: 65; border-top-right-radius: 24px; }
+.soma-resize-nw { top: 0; left: 0; width: 20px; height: 20px; cursor: nwse-resize; z-index: 65; border-top-left-radius: 24px; }
+.soma-resize-sw { bottom: 0; left: 0; width: 20px; height: 20px; cursor: nesw-resize; z-index: 65; border-bottom-left-radius: 24px; }
+.soma-resize-handle { right: 0 !important; bottom: 0 !important; width: 22px !important; height: 22px !important; z-index: 65 !important; }
+.window.maximized .soma-resize-edge, .window.maximized .soma-resize-handle { display: none; }
+.window.is-resizing { transition: none !important; }
+
+/* 2-Pane Split Screen Preview */
+.soma-snap-preview { position: fixed; top: 8px; bottom: 63px; width: calc(50vw - 12px); background: rgba(108, 92, 231, 0.22); border: 2px solid rgba(167, 139, 250, 0.78); border-radius: 18px; backdrop-filter: blur(8px); pointer-events: none; z-index: 7900; transition: opacity 0.14s ease; }
+.soma-snap-preview.left { left: 8px; }
+.soma-snap-preview.right { right: 8px; }
+.soma-snap-preview.hidden { opacity: 0; display: none; }
+
+/* Modern Soma Snake */
+.soma-snake-shell { padding: 12px 14px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; height: calc(100% - 46px); box-sizing: border-box; }
+.soma-snake-topbar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.soma-snake-pills { display: flex; gap: 6px; }
+.soma-snake-pill { background: var(--card-bg, rgba(255,255,255,0.1)); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 4px 10px; font-size: 0.78rem; color: var(--text-color); }
+.soma-snake-pill.best b { color: #fbbf24; }
+.soma-snake-speed { background: var(--card-bg, rgba(255,255,255,0.12)); color: var(--text-color); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 4px 8px; font-size: 0.76rem; cursor: pointer; }
+.soma-snake-stage { position: relative; flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+#snakeCanvas { width: min(100%, 460px); max-height: 100%; aspect-ratio: 1 / 1; background: #0f172a; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 26px rgba(0,0,0,0.35); }
+.soma-snake-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(15,23,42,0.78); backdrop-filter: blur(6px); border-radius: 14px; text-align: center; padding: 16px; }
+.soma-snake-overlay.hidden { display: none; }
+.soma-snake-overlay-title { font-size: 1.25rem; font-weight: 700; color: #f8fafc; }
+.soma-snake-overlay-sub { font-size: 0.8rem; color: #cbd5e1; }
+.soma-snake-primary-btn { margin-top: 6px; background: #10b981; color: #fff; border: none; border-radius: 10px; padding: 8px 18px; font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+.soma-snake-bottom { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.soma-snake-mini-btn { background: var(--card-bg, rgba(255,255,255,0.12)); color: var(--text-color); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 6px 12px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.soma-snake-mini-btn:disabled { opacity: 0.45; cursor: default; }
+.soma-snake-dpad { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.soma-snake-dpad-row { display: flex; gap: 3px; }
+.soma-snake-dir { width: 28px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: var(--card-bg, rgba(255,255,255,0.1)); color: var(--text-color); font-size: 0.65rem; cursor: pointer; }
+
+/* Soma AI responsive sidebar drawer */
+.soma-ai-window.compact-sidebar .soma-ai-shell { position: relative; }
+.soma-ai-window.compact-sidebar .soma-ai-sidebar:not(.hidden) { position: absolute; top: 0; left: 0; bottom: 0; width: 210px; z-index: 30; box-shadow: 6px 0 22px rgba(0,0,0,0.32); backdrop-filter: blur(18px); }
+
+/* Modern Soma Terminal */
+.soma-term-shell { padding: 0 !important; height: calc(100% - 46px) !important; display: flex; background: #0b1120; }
+.soma-term-box { flex: 1; display: flex; flex-direction: column; background: #0b1120 !important; padding: 12px 14px !important; gap: 8px; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace; }
+.soma-term-out { flex: 1; overflow-y: auto; color: #e2e8f0 !important; font-size: 0.84rem; line-height: 1.55; padding-right: 4px; }
+.soma-term-banner { color: #34d399; font-weight: 700; }
+.soma-term-code { background: rgba(56,189,248,0.14); color: #7dd3fc; padding: 1px 6px; border-radius: 5px; font-size: 0.8rem; }
+.soma-term-suggest { background: rgba(255,255,255,0.05) !important; border: 1px solid rgba(255,255,255,0.08) !important; color: #94a3b8 !important; border-radius: 8px !important; padding: 5px 10px !important; font-size: 0.74rem !important; }
+.soma-term-input-line { display: flex; align-items: center; gap: 8px; background: rgba(15,23,42,0.9); border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; padding: 7px 12px !important; }
+.soma-term-prompt { white-space: nowrap; font-size: 0.84rem; }
+.soma-term-prompt .t-user { color: #34d399; }
+.soma-term-prompt .t-path { color: #38bdf8; }
+.soma-term-prompt .t-sym { color: #cbd5e1; }
+.soma-term-input-line input { flex: 1; background: transparent !important; border: none !important; outline: none !important; color: #f8fafc !important; font-family: inherit; font-size: 0.85rem; }
+
+/* Settings 4-Tab Modern Layout */
+.soma-set-sidebar { width: 170px; background: var(--sidebar-bg, rgba(0,0,0,0.06)); border-right: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 6px; padding: 12px; flex-shrink: 0; }
+.soma-set-content { flex: 1; padding: 20px; overflow-y: auto; }
+.soma-set-heading { margin: 0 0 14px; font-size: 1.05rem; font-weight: 700; color: var(--text-color); }
+.soma-set-hero { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: var(--card-bg, rgba(255,255,255,0.08)); border: 1px solid rgba(255,255,255,0.12); margin-bottom: 14px; }
+.soma-set-avatar { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: rgba(108,92,231,0.22); }
+.soma-set-hero-name { font-size: 1rem; font-weight: 700; color: var(--text-color); }
+.soma-set-hero-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+.soma-set-quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.soma-set-quick-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 12px; background: var(--card-bg, rgba(255,255,255,0.07)); border: 1px solid rgba(255,255,255,0.12); color: var(--text-color); cursor: pointer; text-align: left; }
+.soma-set-quick-card .sq-ico { font-size: 1.15rem; }
+.soma-set-quick-card b { font-size: 0.85rem; }
+.soma-set-quick-card small { font-size: 0.72rem; color: var(--text-muted); }
+.soma-set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--card-bg, rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.1); }
+.soma-set-row b { display: block; font-size: 0.86rem; color: var(--text-color); }
+.soma-set-row small { font-size: 0.74rem; color: var(--text-muted); }
+.soma-set-pill { font-size: 0.76rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(108,92,231,0.18); color: var(--text-color); white-space: nowrap; }
+.soma-set-subcard { padding: 14px; border-radius: 14px; background: var(--card-bg, rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.1); }
+.soma-set-subhead b { display: block; font-size: 0.88rem; color: var(--text-color); }
+.soma-set-subhead small { font-size: 0.74rem; color: var(--text-muted); }
+.soma-set-primary-btn { padding: 9px 16px; border: none; border-radius: 10px; background: var(--accent-color, #6c5ce7); color: #fff; font-weight: 600; font-size: 0.82rem; cursor: pointer; }
+.soma-set-ghost-btn { padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: var(--text-color); font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+
+/* Modern Responsive Soma Chess */
+.soma-chess-shell { padding: 14px !important; background: #0f172a; height: calc(100% - 46px); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; }
+.soma-chess-topbar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.soma-chess-pill { padding: 5px 12px; border-radius: 999px; background: rgba(108,92,231,0.22); border: 1px solid rgba(162,155,254,0.4); color: #e2e8f0; font-size: 0.8rem; font-weight: 600; }
+.soma-chess-reset-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(0,206,201,0.45); background: rgba(0,206,201,0.14); color: #5eead4; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.soma-chess-stage { flex: 1; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.soma-chess-board { width: min(100%, 480px); max-height: 100%; aspect-ratio: 1 / 1; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); border: 2px solid #6c5ce7; border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,0.4), 0 0 18px rgba(108,92,231,0.25); overflow: hidden; }
+.soma-chess-footer { width: 100%; text-align: center; font-size: 0.74rem; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px; }
+
+/* Notepad Top Horizontal Tabs (Browser-style) */
+.notepad-tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px 0;
+    background: var(--sidebar-bg, rgba(0,0,0,0.06));
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    flex-shrink: 0;
+}
+.notepad-tabs-strip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
+.notepad-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 10px 10px 4px 4px;
+    background: var(--card-bg, rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    max-width: 170px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.notepad-tab:hover {
+    background: var(--card-hover, rgba(255,255,255,0.14));
+    color: var(--text-color);
+}
+.notepad-tab.active-note {
+    background: var(--panel-bg, rgba(255,255,255,0.16));
+    color: var(--text-color);
+    border-color: var(--accent-color, #6c5ce7);
+    font-weight: 600;
+}
+.notepad-tab-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.notepad-tab-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.65;
+    cursor: pointer;
+    font-size: 0.7rem;
+    padding: 0 2px;
+}
+.notepad-tab-close:hover {
+    opacity: 1;
+    color: #ff4d6d;
+}
+.notepad-tab-add {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--card-bg, rgba(255,255,255,0.1));
+    color: var(--text-color);
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.notepad-tab-add:hover {
+    background: var(--accent-color, #6c5ce7);
+    color: #fff;
+}
+.notepad-top-tabs-layout {
+    padding: 10px 12px 0 !important;
+}
+
+/* Videos (Soma Cinema) Missing CSS */
+.soma-video-count-pill {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(108, 92, 231, 0.22);
+    color: var(--text-color);
+}
+.soma-video-empty-card {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px dashed rgba(255,255,255,0.2);
+}
+.soma-video-sample-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.75);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.2);
+}
+.soma-photos-action-pill {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: none;
+    background: var(--accent-color, #6c5ce7);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* Music (Soma Audio Studio) Missing CSS */
+.audio-player-layout {
+    flex: 1;
+    min-height: 0;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    gap: 10px;
+    padding: 14px !important;
+    box-sizing: border-box;
+    background: var(--sidebar-bg, rgba(0,0,0,0.04));
+    overflow: hidden;
+}
+.audio-track-card {
+    padding: 12px 10px;
+    border-radius: 14px;
+    background: var(--card-bg, rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.1);
+}
+.audio-player-layout .soma-music-playlist {
+    flex: 1;
+    min-height: 70px;
+    max-height: none;
+}
+.audio-progress-container,
+.audio-controls-row {
+    flex-shrink: 0;
+}
+
+/* Photos (#app-pictures) Restored CSS */
+.soma-photos-empty-card {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px dashed rgba(255,255,255,0.2);
+}
+.soma-photo-sample-tag {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.75);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.2);
+}
+.soma-photo-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 8px 7px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,0.72));
+    opacity: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity 0.16s ease;
+}
+.soma-photo-tile:hover .soma-photo-caption {
+    opacity: 1;
+}
+
+/* Soma Tasks (#app-kanban) Restored CSS */
+.soma-task-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-color);
+    font-size: 0.85rem;
+    transition: opacity 0.15s ease, background 0.15s ease;
+}
+.soma-task-row:hover {
+    background: var(--card-hover, rgba(255,255,255,0.14));
+}
+.soma-task-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent-color, #6c5ce7);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.soma-task-text {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+}
+.soma-task-row.done {
+    opacity: 0.55;
+}
+.soma-task-row.done .soma-task-text {
+    text-decoration: line-through;
+}
+.soma-task-del {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+.soma-task-del:hover {
+    color: #ff4d6d;
+    background: rgba(255, 77, 109, 0.14);
+}
+
+/* Soma Weather App */
+.soma-weather-shell {
+    padding: 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px;
+    height: calc(100% - 46px);
+    box-sizing: border-box;
+    background: var(--sidebar-bg, rgba(0,0,0,0.04));
+    overflow-y: auto;
+}
+.soma-weather-search {
+    display: flex;
+    gap: 8px;
+}
+.soma-weather-search input {
+    flex: 1;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    color: var(--text-color);
+    font-size: 0.85rem;
+    outline: none;
+}
+.soma-weather-search-btn {
+    width: 38px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent-color, #38bdf8);
+    color: #fff;
+    cursor: pointer;
+}
+.soma-weather-hero {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 18px;
+    border-radius: 18px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px solid rgba(255,255,255,0.12);
+}
+.soma-weather-ico { font-size: 3.1rem; line-height: 1; }
+.soma-weather-temp { font-size: 2.2rem; font-weight: 800; color: var(--text-color); line-height: 1.05; }
+.soma-weather-city { font-size: 0.95rem; font-weight: 700; color: var(--text-color); margin-top: 2px; }
+.soma-weather-desc { font-size: 0.8rem; color: var(--text-muted); }
+.soma-weather-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.soma-w-stat {
+    padding: 10px 8px;
+    border-radius: 12px;
+    text-align: center;
+    background: var(--card-bg, rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.1);
+}
+.soma-w-stat small { display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 2px; }
+.soma-w-stat b { font-size: 0.84rem; color: var(--text-color); }
+.soma-w-forecast-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+.soma-weather-forecast {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+}
+.soma-w-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px;
+    border-radius: 12px;
+    background: var(--card-bg, rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-color);
+}
+.soma-w-day small { font-size: 0.68rem; color: var(--text-muted); }
+.soma-w-day span { font-size: 1.25rem; }
+.soma-w-day b { font-size: 0.82rem; }
+.soma-w-day .low { opacity: 0.75; }
+
+/* Simple Friendly Setup Wizard */
+.soma-wiz-card {
+    max-width: 400px !important;
+    padding: 30px 26px !important;
+    border-radius: 24px !important;
+    text-align: center;
+    background: var(--panel-bg, rgba(15,23,42,0.88)) !important;
+    backdrop-filter: blur(24px);
+    border: 1px solid rgba(255,255,255,0.18) !important;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.42);
+}
+.soma-wiz-badge { font-size: 2.3rem; margin-bottom: 6px; }
+.soma-wiz-title { margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--text-color); }
+.soma-wiz-sub { margin: 6px 0 18px; font-size: 0.85rem; color: var(--text-muted); }
+.soma-wiz-field { text-align: left; margin-bottom: 16px; }
+.soma-wiz-field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.soma-wiz-field input[type="text"] {
+    width: 100%; padding: 10px 14px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    color: var(--text-color); font-size: 0.92rem; outline: none; box-sizing: border-box;
+}
+.soma-wiz-emojis { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.soma-wiz-primary {
+    width: 100%; padding: 11px 16px; border: none; border-radius: 12px;
+    background: var(--accent-color, #6c5ce7); color: #fff;
+    font-size: 0.9rem; font-weight: 700; cursor: pointer;
+}
+
+/* File Explorer IndexedDB Storage / Local Disk C: Bar */
+.explorer-sidebar {
+    display: flex;
+    flex-direction: column;
+}
+.explorer-storage-card {
+    margin-top: auto;
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    border: 1px solid rgba(255,255,255,0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.esc-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-color);
+}
+.esc-bar {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+}
+.esc-bar-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #6c5ce7);
+    transition: width 0.35s ease;
+}
+.esc-label {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+.c-drive-progress {
+    width: 100%;
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Polished Simple Setup Wizard Controls */
+.soma-wiz-field input[type="text"]:focus {
+    border-color: var(--accent-color, #6c5ce7) !important;
+    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.22);
+}
+.soma-wiz-emojis .wizard-emoji-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--card-bg, rgba(255, 255, 255, 0.08));
+    font-size: 1.25rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.soma-wiz-emojis .wizard-emoji-btn:hover {
+    transform: translateY(-2px);
+}
+.soma-wiz-emojis .wizard-emoji-btn.active {
+    border-color: var(--accent-color, #6c5ce7);
+    background: rgba(108, 92, 231, 0.24);
+    box-shadow: 0 0 12px rgba(108, 92, 231, 0.35);
+}
+.soma-wiz-primary:hover {
+    opacity: 0.94;
+    transform: translateY(-1px);
+}
+
+/* Prevent any desktop flash during boot transition */
+#boot-screen {
+    z-index: 999999 !important;
+}
+#setup-wizard-screen {
+    z-index: 99990 !important;
+}
+#system-auth-layer {
+    z-index: 90000 !important;
+}
+
+/* Fix invisible Setup Wizard button & add Welcome Step styling */
+.soma-wiz-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+.soma-wiz-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(108, 92, 231, 0.25);
+    transition: width 0.22s ease, background 0.22s ease;
+}
+.soma-wiz-dot.active {
+    width: 24px;
+    background: #6c5ce7;
+}
+.soma-wiz-desc {
+    margin: 10px 0 22px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+.soma-wiz-btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+}
+.soma-wiz-primary {
+    flex: 1;
+    width: 100%;
+    padding: 12px 18px !important;
+    border: none !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, #6c5ce7, #ff85a2) !important;
+    color: #ffffff !important;
+    font-size: 0.92rem !important;
+    font-weight: 700 !important;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(108, 92, 231, 0.32) !important;
+}
+.soma-wiz-ghost {
+    padding: 12px 16px !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(108, 92, 231, 0.28) !important;
+    background: transparent !important;
+    color: var(--text-color) !important;
+    font-size: 0.86rem !important;
+    font-weight: 600 !important;
+    cursor: pointer;
+}
+.soma-wiz-field input[type="text"] {
+    border: 1px solid rgba(108, 92, 231, 0.25) !important;
+    background: rgba(108, 92, 231, 0.05) !important;
+}
+.dark-theme .soma-wiz-field input[type="text"] {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Fix File Explorer + Folder / + Note hover text contrast */
+.gui-action-pill:hover,
+.dark-theme .gui-action-pill:hover {
+    background: #6c5ce7 !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+/* Instant lag-free Light/Dark theme switching */
+body.soma-theme-switching,
+body.soma-theme-switching *,
+body.soma-theme-switching *::before,
+body.soma-theme-switching *::after {
+    transition: none !important;
+    animation-duration: 0.001s !important;
+}
+
+/* Final override: Pink accent ONLY on Setup Wizard (desktop/apps keep original colors) */
+#setup-wizard-screen .soma-wiz-dot {
+    background: rgba(255, 107, 157, 0.28);
+}
+#setup-wizard-screen .soma-wiz-dot.active {
+    background: #ff6b9d;
+}
+#setup-wizard-screen .soma-wiz-primary {
+    background: linear-gradient(135deg, #ff6b9d, #ff85a2) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 20px rgba(255, 107, 157, 0.34) !important;
+}
+#setup-wizard-screen .soma-wiz-ghost {
+    border-color: rgba(255, 107, 157, 0.35) !important;
+}
+#setup-wizard-screen .soma-wiz-field input[type="text"] {
+    border-color: rgba(255, 107, 157, 0.28) !important;
+    background: rgba(255, 179, 198, 0.1) !important;
+}
+#setup-wizard-screen .soma-wiz-field input[type="text"]:focus {
+    border-color: #ff6b9d !important;
+    box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.22);
+}
+#setup-wizard-screen .soma-wiz-emojis .wizard-emoji-btn.active {
+    border-color: #ff6b9d;
+    background: rgba(255, 107, 157, 0.2);
+    box-shadow: 0 0 12px rgba(255, 107, 157, 0.3);
+}
+.gui-action-pill:hover,
+.dark-theme .gui-action-pill:hover {
+    background: #6c5ce7 !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+/* Pink Accent strictly inside File Explorer (#system-window) */
+#system-window .gui-action-pill:hover,
+.dark-theme #system-window .gui-action-pill:hover {
+    background: linear-gradient(135deg, #ff6b9d, #ff85a2) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+#system-window .esc-bar-fill {
+    background: linear-gradient(90deg, #ffb3c6, #ff6b9d) !important;
+}
+#system-window .sidebar-item.active {
+    border-left: 3px solid #ff6b9d;
+}
+
+/* Soma Browser Search Engine + AI Overview + 4-5 Links */
+.soma-browser-topbar {
+    background: var(--panel-bg);
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.soma-url-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.soma-url-wrap input {
+    width: 100%;
+    padding: 8px 30px 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-size: 0.84rem;
+    outline: none;
+}
+.soma-url-clear {
+    position: absolute;
+    right: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+.soma-browser-go {
+    padding: 8px 14px;
+    background: var(--accent-color, #ff85a2);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.82rem;
+}
+.soma-browser-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--card-bg);
+    border: 1px solid rgba(255,255,255,0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+.soma-browser-viewport {
+    position: relative;
+    width: 100%;
+    height: calc(100% - 96px);
+    background: var(--sidebar-bg);
+    overflow: hidden;
+}
+.soma-browser-home {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 20px;
+    box-sizing: border-box;
+    text-align: center;
+}
+.soma-browser-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.soma-b-moon { font-size: 2.8rem; }
+.soma-b-logo { font-size: 2.2rem; font-weight: 800; letter-spacing: 3px; color: var(--text-color); }
+.soma-home-search-wrap, .soma-sr-search-row {
+    width: 100%;
+    max-width: 500px;
+    display: flex;
+    gap: 8px;
+}
+.soma-home-search-wrap input, .soma-sr-search-row input {
+    flex: 1;
+    padding: 11px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-size: 0.88rem;
+    outline: none;
+}
+.soma-home-search-wrap button, .soma-sr-search-row button {
+    padding: 0 18px;
+    border-radius: 999px;
+    border: none;
+    background: var(--accent-color, #ff85a2);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.82rem;
+}
+.soma-browser-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 16px;
+}
+.soma-search-results {
+    height: 100%;
+    overflow-y: auto;
+    padding: 16px 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.soma-search-results.hidden { display: none; }
+.soma-sr-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 8px;
+}
+.soma-sr-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.soma-sr-tab.active {
+    background: var(--card-bg);
+    color: var(--text-color);
+}
+.soma-sr-query-pill {
+    margin-left: auto;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+.soma-ai-overview-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--card-bg);
+    border: 1px solid rgba(255,255,255,0.14);
+}
+.soma-ov-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    color: var(--text-color);
+}
+.soma-ov-listen {
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--panel-bg);
+    color: var(--text-color);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.soma-ov-text {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--text-color);
+}
+.soma-search-links-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.soma-sr-link-card {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--card-bg);
+    border: 1px solid rgba(255,255,255,0.1);
+}
+.soma-sr-domain { font-size: 0.72rem; color: var(--text-muted); }
+.soma-sr-title {
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #38bdf8;
+    cursor: pointer;
+    text-align: left;
+}
+.soma-sr-title:hover { text-decoration: underline; }
+.soma-sr-snippet {
+    margin: 4px 0 8px;
+    font-size: 0.8rem;
+    color: var(--text-color);
+    opacity: 0.88;
+}
+.soma-sr-actions { display: flex; gap: 6px; }
+.soma-sr-open-btn {
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--panel-bg);
+    color: var(--text-color);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    cursor: pointer;
 }

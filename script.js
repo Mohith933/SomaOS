@@ -9,7 +9,14 @@ let targetedItemName = null;
 let targetedItemIndex = null;
 
 // mock placeholder sound engine tool to prevent script failure checks
+let _lastSomaSoundAt = 0;
+let _lastSomaSoundType = '';
+
 function playSound(type) {
+    const now = Date.now();
+    if (type === _lastSomaSoundType && (now - _lastSomaSoundAt) < 110) return;
+    _lastSomaSoundAt = now;
+    _lastSomaSoundType = type;
     console.log(`[Audio Event Triggered]: ${type}`);
     
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -89,14 +96,70 @@ function playSound(type) {
 const bootScreen = document.getElementById('boot-screen');
 const authLayer = document.getElementById('system-auth-layer');
 
-// Step 1: Initialize BIOS Loader Sequences
+// Step 1: Single Unified Boot Flow
+// First run: Boot Animation -> Setup Wizard -> Lock Screen -> Login -> Desktop
+// Later runs: Boot Animation -> Lock Screen -> Login -> Desktop
+function showSomaLockScreenOnly() {
+    const wiz = document.getElementById('setup-wizard-screen');
+    const auth = document.getElementById('system-auth-layer');
+    const lock = document.getElementById('lock-screen');
+    const login = document.getElementById('login-screen');
+    if (wiz) {
+        wiz.classList.add('wizard-hidden');
+        wiz.style.opacity = '0';
+        wiz.style.display = 'none';
+    }
+    if (auth) {
+        auth.classList.remove('hidden-auth');
+        auth.style.display = 'flex';
+        auth.style.opacity = '1';
+        auth.style.transform = 'scale(1)';
+        auth.style.visibility = 'visible';
+    }
+    if (lock) {
+        lock.classList.remove('screen-hidden');
+        lock.style.transform = 'translateY(0)';
+        lock.style.opacity = '1';
+    }
+    if (login) {
+        login.classList.add('screen-hidden');
+        login.style.transform = '';
+    }
+    if (typeof applySavedProfileCredentials === 'function') applySavedProfileCredentials();
+}
+
+// Prepare target screen immediately underneath #boot-screen so #desktop NEVER flashes!
+function prepareInitialSomaGate() {
+    const setupDone = localStorage.getItem('soma_identity_configured') === 'true'
+        || localStorage.getItem('soma_profile_established') === 'true'
+        || localStorage.getItem('soma-setup-done') === 'true';
+    if (setupDone) {
+        showSomaLockScreenOnly();
+    } else {
+        const wiz = document.getElementById('setup-wizard-screen');
+        const auth = document.getElementById('system-auth-layer');
+        if (auth) {
+            auth.classList.add('hidden-auth');
+            auth.style.display = 'none';
+        }
+        if (wiz) {
+            wiz.style.display = 'flex';
+            wiz.classList.remove('wizard-hidden');
+            wiz.style.opacity = '1';
+        }
+    }
+}
+prepareInitialSomaGate();
+
 setTimeout(() => {
+    prepareInitialSomaGate();
     if (bootScreen) bootScreen.style.opacity = '0';
-    if (authLayer) authLayer.classList.remove('hidden-auth');
-    
     setTimeout(() => {
-        if (bootScreen) bootScreen.style.visibility = 'hidden';
-    }, 800);
+        if (bootScreen) {
+            bootScreen.style.visibility = 'hidden';
+            bootScreen.style.display = 'none';
+        }
+    }, 650);
 }, 2500);
 
 // Step 2: Kick off Core Interface Chronometer
@@ -315,6 +378,22 @@ function dragStart(e, windowId) {
     const targetWin = document.getElementById(windowId);
     if (!targetWin) return;
 
+    // Auto-unsnap if dragging a snapped window
+    if (targetWin.classList.contains('snap-left') || targetWin.classList.contains('snap-right')) {
+        targetWin.classList.remove('snap-left', 'snap-right');
+        const prevW = targetWin.getAttribute('data-pre-snap-w');
+        const prevH = targetWin.getAttribute('data-pre-snap-h');
+        if (prevW) targetWin.style.width = prevW;
+        if (prevH) targetWin.style.height = prevH;
+        const rectW = targetWin.getBoundingClientRect().width || 600;
+        const newLeft = Math.max(0, Math.min(window.innerWidth - rectW, e.clientX - rectW / 2));
+        targetWin.style.left = `${newLeft}px`;
+        targetWin.style.top = `${Math.max(0, e.clientY - 22)}px`;
+        targetWin.style.transform = 'none';
+        targetWin.setAttribute('data-soma-x', '0');
+        targetWin.setAttribute('data-soma-y', '0');
+    }
+
     somaDragMatrix.targetElement = targetWin;
     somaDragMatrix.isDragging = true;
 
@@ -349,6 +428,9 @@ function dragPerform(e) {
     somaDragMatrix.targetElement.setAttribute('data-soma-x', somaDragMatrix.currentX);
     somaDragMatrix.targetElement.setAttribute('data-soma-y', somaDragMatrix.currentY);
 
+    // 2-pane edge snap preview detection (does NOT clamp free dragging)
+    updateSomaSnapPreview(e.clientX);
+
     // Force hardware execution layer via translate3d
     requestAnimationFrame(() => {
         if (somaDragMatrix.isDragging && somaDragMatrix.targetElement) {
@@ -364,8 +446,16 @@ function dragPerform(e) {
 function dragEnd() {
     if (!somaDragMatrix.isDragging) return;
 
+    const draggedWin = somaDragMatrix.targetElement;
+    const snapSide = _somaPendingSnapSide;
+    hideSomaSnapPreview();
+
     somaDragMatrix.isDragging = false;
     somaDragMatrix.targetElement = null;
+
+    if (draggedWin && snapSide) {
+        applySomaWindowSnap(draggedWin, snapSide);
+    }
 
     // Restore text and selection parameters seamlessly
     document.body.style.userSelect = '';
@@ -396,7 +486,7 @@ function openApp(windowId) {
         if (typeof renderNotepadFilesList === 'function') renderNotepadFilesList();
         if (typeof updateNotepadMetrics === 'function') updateNotepadMetrics();
     } else if (windowId === 'app-pictures') {
-        if (typeof resetPhotoViewer === 'function') resetPhotoViewer();
+        if (typeof resetPhotoViewer === 'function') resetPhotoViewer(true);
         else if (typeof renderSomaPhotosGallery === 'function') renderSomaPhotosGallery();
     } else if (windowId === 'app-paint') {
         setTimeout(() => { if (typeof initPaint === 'function') initPaint(); }, 60);
@@ -779,9 +869,9 @@ document.addEventListener('DOMContentLoaded', () => {
 /**
  * 🪟 REWRITTEN OPEN WINDOW CONTROLLER (WITH MULTI-MEDIA ROUTING SUPPORT)
  */
-function openWindow(spaceKey) {
-    currentActiveDirectoryKey = spaceKey; 
-    playSound('click');
+function openWindow(spaceKey, silent = false) {
+    currentActiveDirectoryKey = spaceKey;
+    if (!silent && typeof playSound === 'function') playSound('click');
     
     const windowEl = document.getElementById('system-window');
     if (!windowEl) return;
@@ -840,6 +930,20 @@ function openWindow(spaceKey) {
     if (spaceKey === 'computer' || spaceKey === 'computer/disk-d') document.getElementById('sb-computer')?.classList.add('active');
     if (spaceKey === 'recycle-bin') document.getElementById('sb-recycle-bin')?.classList.add('active');
 
+    // Inject live C: Drive storage bar when viewing Computer root
+    if (spaceKey === 'computer') {
+        const cCard = gridEl.querySelector('.file-card[data-name*="System Partition C"]');
+        if (cCard && !cCard.querySelector('.c-drive-progress')) {
+            cCard.insertAdjacentHTML('beforeend', `
+                <div class="c-drive-progress">
+                    <div class="esc-bar"><div id="c-drive-bar-fill" class="esc-bar-fill"></div></div>
+                    <div id="c-drive-bar-label" class="esc-label">Calculating...</div>
+                </div>
+            `);
+        }
+    }
+    if (typeof updateExplorerStorageUI === 'function') updateExplorerStorageUI();
+
     activeRunningApps['system-window'] = `Files: ${activeData.title}`;
     renderTaskbarTrays();
 }
@@ -894,22 +998,23 @@ function guiCreateNewElement(type) {
 let activeNotepadFolderKey = 'my-space/documents';
 
 function renderNotepadFilesList() {
-    const listEl = document.getElementById('notepad-files-list');
-    if (!listEl) return;
+    const stripEl = document.getElementById('notepad-tabs-strip');
+    if (!stripEl) return;
 
     const docs = somaFileSystem['my-space/documents']?.items?.filter(i => i.type === 'file') || [];
     if (docs.length === 0) {
-        listEl.innerHTML = `<div style="font-size:0.75rem;color:var(--text-muted);padding:10px 4px;text-align:center;">No saved notes yet</div>`;
+        stripEl.innerHTML = `<div class="notepad-tab active-note"><span class="notepad-tab-name">📝 New Note</span></div>`;
         return;
     }
 
-    listEl.innerHTML = docs.map(item => {
+    stripEl.innerHTML = docs.map(item => {
         const isActive = activeNotepadFileRef === item.name;
         const safeName = encodeURIComponent(item.name);
+        const label = item.name.replace(/\.txt$/i, '');
         return `
-            <div class="notepad-file-item ${isActive ? 'active-note' : ''}" onclick="openNoteInNotepad(decodeURIComponent('${safeName}'), 'my-space/documents')">
-                <span class="notepad-file-name">📝 ${item.name}</span>
-                <button class="notepad-file-del" title="Delete" onclick="event.stopPropagation(); deleteNotepadFile(decodeURIComponent('${safeName}'))">✕</button>
+            <div class="notepad-tab ${isActive ? 'active-note' : ''}" onclick="openNoteInNotepad(decodeURIComponent('${safeName}'), 'my-space/documents')" title="${item.name}">
+                <span class="notepad-tab-name">📝 ${label}</span>
+                <button class="notepad-tab-close" title="Delete Note" onclick="event.stopPropagation(); deleteNotepadFile(decodeURIComponent('${safeName}'))">✕</button>
             </div>
         `;
     }).join('');
@@ -989,7 +1094,7 @@ function saveCurrentNotepadFile() {
     const statusLabel = document.getElementById('notepad-file-status');
     if (statusLabel) statusLabel.innerText = `Saved: ${fileName}`;
     if (typeof openWindow === 'function' && !document.getElementById('system-window')?.classList.contains('hidden')) {
-        openWindow(currentActiveDirectoryKey);
+        openWindow(currentActiveDirectoryKey, true);
     }
     if (typeof playSound === 'function') playSound('click');
 }
@@ -1102,8 +1207,6 @@ function minimizeFileExplorerWindow() {
     const windowEl = document.getElementById('system-window');
     windowEl.classList.add('minimized-state');
     minimizeApp('system-window');
-    playSound('click');
-    renderTaskbarTrays();
 }
 
 
@@ -1111,17 +1214,11 @@ function restoreFileExplorerFromTray() {
     const windowEl = document.getElementById('system-window');
     windowEl.classList.remove('minimized-state');
     restoreApp('system-window');
-    playSound('click');
-    renderTaskbarTrays();
 }
 
 function closeFileExplorerWindow() {
-    document.getElementById('system-window').classList.add('hidden');
     document.getElementById('system-window').classList.remove('minimized-state');
-    delete activeRunningApps['system-window'];
-    renderTaskbarTrays();
     closeApp('system-window');
-    playSound('clear');
 }
 
 function maximizeFileExplorerWindow() {
@@ -1176,6 +1273,7 @@ function renderTaskbarTrays() {
         'app-soma-store' : '🛍️',
         'app-soma-ai': '🌙',
         'app-browser':'🌐',
+        'app-weather':'🌤️',
     };
     
     Object.keys(activeRunningApps).forEach(id => {
@@ -1718,8 +1816,14 @@ function lockSystemAuth() {
 }
 
 function toggleTheme() {
-    // Toggle the class on the body
+    // Disable transitions for one frame so Light/Dark switches instantly with zero lag
+    document.body.classList.add('soma-theme-switching');
     const isDark = document.body.classList.toggle('dark-theme');
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.body.classList.remove('soma-theme-switching');
+        });
+    });
     
     // Save the current state to localStorage based on the toggle result
     if (isDark) {
@@ -2011,57 +2115,194 @@ function launchMusicTrackFromExplorer(trackTitle) {
 /* ===================================================
    🎬 SOMA CINEMA RECENTS & ON-CLICK PLAYER
    =================================================== */
+let activeVideoSampleAnimId = null;
+let activeVideoSampleKey = null;
+let activeVideoSampleTime = 0;
+let activeVideoSamplePlaying = false;
+
+const SOMA_VIDEO_SAMPLES = [
+    { key: 'orbital', name: 'Orbital Glow Loop', sizeLabel: 'Studio 2D Loop' },
+    { key: 'sunset', name: 'Horizon Wave Loop', sizeLabel: 'Studio 2D Loop' }
+];
+
+function drawVideoSampleFrame(canvasEl, key, t) {
+    if (!canvasEl) return;
+    const g = canvasEl.getContext('2d');
+    const w = canvasEl.width, h = canvasEl.height;
+
+    if (key === 'orbital') {
+        g.fillStyle = '#090d16';
+        g.fillRect(0, 0, w, h);
+        const cx = w / 2, cy = h / 2;
+        g.fillStyle = '#a29bfe';
+        g.beginPath(); g.arc(cx, cy, 32, 0, Math.PI * 2); g.fill();
+        [{ r: 85, col: '#00cec9', pr: 9, spd: 1.2 }, { r: 135, col: '#fd79a8', pr: 12, spd: 0.75 }, { r: 185, col: '#fde68a', pr: 8, spd: 0.5 }]
+            .forEach(o => {
+                g.strokeStyle = 'rgba(255,255,255,0.12)';
+                g.lineWidth = 1.5;
+                g.beginPath(); g.arc(cx, cy, o.r, 0, Math.PI * 2); g.stroke();
+                g.fillStyle = o.col;
+                g.beginPath(); g.arc(cx + Math.cos(t * o.spd) * o.r, cy + Math.sin(t * o.spd) * o.r, o.pr, 0, Math.PI * 2); g.fill();
+            });
+        return;
+    }
+
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#ff758c');
+    sky.addColorStop(0.55, '#ffb3c6');
+    sky.addColorStop(1, '#312e81');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fef08a';
+    g.beginPath(); g.arc(w / 2, h * 0.52 + Math.sin(t * 0.8) * 10, 44, 0, Math.PI * 2); g.fill();
+    for (let layer = 0; layer < 3; layer++) {
+        g.fillStyle = layer === 0 ? 'rgba(30,27,75,0.45)' : layer === 1 ? 'rgba(30,27,75,0.7)' : 'rgba(15,23,42,0.92)';
+        g.beginPath();
+        g.moveTo(0, h);
+        for (let x = 0; x <= w; x += 20) {
+            const y = h * (0.64 + layer * 0.08) + Math.sin(x * 0.015 + t * (1 + layer * 0.35) + layer) * 14;
+            g.lineTo(x, y);
+        }
+        g.lineTo(w, h);
+        g.closePath();
+        g.fill();
+    }
+}
+
 function getSomaVideoList() {
     if (typeof somaFileSystem === 'undefined' || !somaFileSystem['my-space/videos']?.items) return [];
     return somaFileSystem['my-space/videos'].items
         .filter(i => i.type === 'video' && i.content)
         .map(i => ({
             idbId: i.idbId || null,
+            isSample: false,
             name: i.name,
-            sizeLabel: i.meta || 'Local Video',
+            sizeLabel: i.meta || 'Recorded Video',
             url: i.content
         }));
 }
 
 function renderSomaVideoRecents() {
     const grid = document.getElementById('soma-video-recents-grid');
+    const countPill = document.getElementById('soma-video-count-pill');
     if (!grid) return;
 
     const videos = getSomaVideoList();
-    if (videos.length === 0) {
-        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:42px 20px;color:var(--text-muted);font-size:0.88rem;">🎬 No videos yet. Record one using <b>Camera</b> in Video mode!</div>`;
-        return;
-    }
+    if (countPill) countPill.innerText = String(videos.length);
 
-    grid.innerHTML = videos.map(v => {
-        const encUrl = encodeURIComponent(v.url);
-        const encName = encodeURIComponent(v.name);
-        return `
-            <div class="soma-video-card" onclick="playSomaRecentVideo('${encUrl}', '${encName}')">
-                <div class="soma-video-thumb">
-                    <video src="${v.url}#t=0.2" muted preload="metadata" playsinline></video>
-                    <div class="soma-video-play-circle">▶</div>
+    let htmlStr = '';
+    if (videos.length === 0) {
+        htmlStr += `
+            <div class="soma-video-empty-card">
+                <div>
+                    <div style="font-weight:700;font-size:0.9rem;color:var(--text-color);">No recorded videos yet</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Switch Camera to Video mode to save real clips here.</div>
                 </div>
-                <div class="soma-video-card-name">${v.name}</div>
-                <div class="soma-video-card-meta">${v.sizeLabel}</div>
+                <button class="soma-photos-action-pill" onclick="openCameraApp('app-camera'); setCameraMode('video');">🎬 Record Now</button>
             </div>
         `;
-    }).join('');
+    } else {
+        htmlStr += videos.map(v => {
+            const encUrl = encodeURIComponent(v.url);
+            const encName = encodeURIComponent(v.name);
+            return `
+                <div class="soma-video-card" onclick="playSomaRecentVideo('${encUrl}', '${encName}')">
+                    <div class="soma-video-thumb">
+                        <video src="${v.url}#t=0.2" muted preload="metadata" playsinline></video>
+                        <div class="soma-video-play-circle">▶</div>
+                    </div>
+                    <div class="soma-video-card-name">${v.name}</div>
+                    <div class="soma-video-card-meta">${v.sizeLabel}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    if (videos.length === 0) {
+        htmlStr += SOMA_VIDEO_SAMPLES.map(s => `
+            <div class="soma-video-card" onclick="playSomaCanvasSample('${s.key}', '${s.name}')">
+                <div class="soma-video-thumb" style="background: #0f172a;">
+                    <canvas class="soma-sample-thumb-canvas" data-sample-key="${s.key}" width="320" height="200" style="width:100%;height:100%;display:block;"></canvas>
+                    <span class="soma-video-sample-badge">Sample</span>
+                    <div class="soma-video-play-circle">▶</div>
+                </div>
+                <div class="soma-video-card-name">${s.name}</div>
+                <div class="soma-video-card-meta">${s.sizeLabel}</div>
+            </div>
+        `).join('');
+    }
+
+    grid.innerHTML = htmlStr;
+    grid.querySelectorAll('.soma-sample-thumb-canvas').forEach(c => {
+        drawVideoSampleFrame(c, c.getAttribute('data-sample-key'), 1.2);
+    });
+}
+
+function stopSampleVideoLoop() {
+    if (activeVideoSampleAnimId) {
+        cancelAnimationFrame(activeVideoSampleAnimId);
+        activeVideoSampleAnimId = null;
+    }
+    activeVideoSamplePlaying = false;
+    activeVideoSampleKey = null;
+}
+
+function playSomaCanvasSample(key, name) {
+    stopSampleVideoLoop();
+    const recentsView = document.getElementById('soma-video-recents-view');
+    const playerView = document.getElementById('soma-video-player-view');
+    const videoEl = document.getElementById('video-player-render-target');
+    const canvasEl = document.getElementById('video-canvas-sample-target');
+    const titleEl = document.getElementById('soma-video-playing-name');
+    const headerEl = document.getElementById('video-header-title');
+    const playIcon = document.getElementById('video-play-icon');
+    const durEl = document.getElementById('video-time-duration');
+
+    if (recentsView) recentsView.style.display = 'none';
+    if (playerView) playerView.style.display = 'flex';
+    if (titleEl) titleEl.innerText = name;
+    if (headerEl) headerEl.innerText = `Soma Cinema · ${name}`;
+    if (videoEl) { videoEl.pause(); videoEl.style.display = 'none'; }
+    if (canvasEl) canvasEl.style.display = 'block';
+    if (durEl) durEl.innerText = '∞ Loop';
+
+    activeVideoSampleKey = key;
+    activeVideoSampleTime = 0;
+    activeVideoSamplePlaying = true;
+    isVideoPlaying = true;
+    if (playIcon) playIcon.className = 'fas fa-pause';
+
+    function tick() {
+        if (!activeVideoSampleKey) return;
+        if (activeVideoSamplePlaying) {
+            activeVideoSampleTime += 0.03;
+            drawVideoSampleFrame(canvasEl, activeVideoSampleKey, activeVideoSampleTime);
+            const curEl = document.getElementById('video-time-current');
+            const slider = document.getElementById('video-progress-slider');
+            if (curEl) curEl.innerText = formatTimeSeconds(activeVideoSampleTime);
+            if (slider) slider.value = (activeVideoSampleTime * 6) % 100;
+        }
+        activeVideoSampleAnimId = requestAnimationFrame(tick);
+    }
+    tick();
 }
 
 function playSomaRecentVideo(encodedUrl, encodedName) {
+    stopSampleVideoLoop();
     const url = decodeURIComponent(encodedUrl);
     const name = decodeURIComponent(encodedName);
 
     const recentsView = document.getElementById('soma-video-recents-view');
     const playerView = document.getElementById('soma-video-player-view');
     const videoEl = document.getElementById('video-player-render-target');
+    const canvasEl = document.getElementById('video-canvas-sample-target');
     const titleEl = document.getElementById('soma-video-playing-name');
     const headerEl = document.getElementById('video-header-title');
     const playIcon = document.getElementById('video-play-icon');
 
     if (recentsView) recentsView.style.display = 'none';
     if (playerView) playerView.style.display = 'flex';
+    if (canvasEl) canvasEl.style.display = 'none';
     if (titleEl) titleEl.innerText = name;
     if (headerEl) headerEl.innerText = `Soma Cinema · ${name}`;
 
@@ -2083,9 +2324,11 @@ function playSomaRecentVideo(encodedUrl, encodedName) {
 }
 
 function backToVideoRecents() {
+    stopSampleVideoLoop();
     const recentsView = document.getElementById('soma-video-recents-view');
     const playerView = document.getElementById('soma-video-player-view');
     const videoEl = document.getElementById('video-player-render-target');
+    const canvasEl = document.getElementById('video-canvas-sample-target');
     const headerEl = document.getElementById('video-header-title');
     const playIcon = document.getElementById('video-play-icon');
 
@@ -2095,6 +2338,7 @@ function backToVideoRecents() {
         videoEl.load();
         videoEl.style.display = 'none';
     }
+    if (canvasEl) canvasEl.style.display = 'none';
     isVideoPlaying = false;
     if (playIcon) playIcon.className = 'fas fa-play';
     if (headerEl) headerEl.innerText = 'Soma Cinema';
@@ -2106,8 +2350,6 @@ function backToVideoRecents() {
 }
 
 let isVideoPlaying = false;
-
-
 
 function toggleSomaVideoMute() {
     const video = document.getElementById('video-player-render-target');
@@ -2122,9 +2364,14 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function toggleVideoPlayback() {
-    const videoEl = document.getElementById('video-player-render-target');
     const playIcon = document.getElementById('video-play-icon');
-
+    if (activeVideoSampleKey) {
+        activeVideoSamplePlaying = !activeVideoSamplePlaying;
+        isVideoPlaying = activeVideoSamplePlaying;
+        if (playIcon) playIcon.className = activeVideoSamplePlaying ? 'fas fa-pause' : 'fas fa-play';
+        return;
+    }
+    const videoEl = document.getElementById('video-player-render-target');
     if (!videoEl) return;
 
     if (!videoEl.src) {
@@ -2220,244 +2467,256 @@ let snakeCanvas, snakeCtx;
 let snakeGameTimer = null;
 let snakeGridSize = 15;
 let snakeBody = [];
-let snakeDirection = { x: 0, y: 0 };
+let snakeDirection = { x: 1, y: 0 };
+let snakePendingDir = { x: 1, y: 0 };
 let snakeTargetFood = { x: 0, y: 0 };
 let snakeCurrentScore = 0;
 let isSnakeGameActive = false;
-
-// New Dopamine Engine Variables
-let snakeBaseSpeed = 130;        // Start speed (ms per tick)
-let snakeCurrentSpeed = 130;     // Active tracking speed
-let foodEatenCount = 0;          // Tracks combos for speed steps
-let specialFood = null;          // Holds coordinates for Golden Food
-let specialFoodTimer = 0;        // Countdown lifetime ticks for critical items
-let screenShakeTicks = 0;        // Screen rumble offset frame ticker
-
-// Load Highscore immediately on system startup
+let isSnakePaused = false;
+let snakeBaseSpeed = 120;
+let snakeCurrentSpeed = 120;
 let snakeHighScore = parseInt(localStorage.getItem('soma-snake-highscore')) || 0;
 
-function updateHighScoreDisplay() {
-    document.getElementById('snake-highscore').innerText = snakeHighScore;
+function syncSnakeScoreboard() {
+    const sc = document.getElementById('snake-score');
+    const hs = document.getElementById('snake-highscore');
+    if (sc) sc.innerText = String(snakeCurrentScore);
+    if (hs) hs.innerText = String(snakeHighScore);
 }
 
-// Run this during window boot configuration to display saved scores
-setTimeout(updateHighScoreDisplay, 100);
+function setSnakeSpeed(msVal) {
+    const parsed = parseInt(msVal, 10);
+    if (!Number.isFinite(parsed) || parsed < 40) return;
+    snakeBaseSpeed = parsed;
+    snakeCurrentSpeed = parsed;
+    if (isSnakeGameActive && !isSnakePaused) {
+        clearInterval(snakeGameTimer);
+        snakeGameTimer = setInterval(processSnakeEngineTick, snakeCurrentSpeed);
+    }
+}
+
+function setSnakeDirection(dx, dy) {
+    if (!isSnakeGameActive || isSnakePaused) return;
+    if (dx === -snakeDirection.x && dy === -snakeDirection.y) return;
+    snakePendingDir = { x: dx, y: dy };
+}
+
+function toggleSnakePause() {
+    if (!isSnakeGameActive) return;
+    isSnakePaused = !isSnakePaused;
+    const pauseBtn = document.getElementById('snake-pause-btn');
+    const overlay = document.getElementById('snake-overlay');
+    const title = document.getElementById('snake-overlay-title');
+    const sub = document.getElementById('snake-overlay-sub');
+    const startBtn = document.getElementById('snake-start-btn');
+
+    if (isSnakePaused) {
+        clearInterval(snakeGameTimer);
+        if (pauseBtn) pauseBtn.innerText = '▶ Resume';
+        if (title) title.innerText = 'Paused';
+        if (sub) sub.innerText = 'Press Space or Resume to continue';
+        if (startBtn) { startBtn.innerText = '▶ Resume'; startBtn.onclick = toggleSnakePause; }
+        if (overlay) overlay.classList.remove('hidden');
+    } else {
+        if (pauseBtn) pauseBtn.innerText = '⏸ Pause';
+        if (overlay) overlay.classList.add('hidden');
+        if (startBtn) { startBtn.innerText = '▶ Play Again'; startBtn.onclick = initializeSnakeGame; }
+        snakeGameTimer = setInterval(processSnakeEngineTick, snakeCurrentSpeed);
+    }
+}
 
 function initializeSnakeGame() {
     snakeCanvas = document.getElementById('snakeCanvas');
+    if (!snakeCanvas) return;
     snakeCtx = snakeCanvas.getContext('2d');
-    
-    // Reset core states
+
     clearInterval(snakeGameTimer);
-    snakeBody = [{ x: 10, y: 10 }, { x: 10, y: 11 }, { x: 10, y: 12 }];
-    snakeDirection = { x: 0, y: -1 }; 
-    snakeCurrentScore = 0;
-    foodEatenCount = 0;
+    const speedSel = document.getElementById('snake-speed-select');
+    snakeBaseSpeed = speedSel ? (parseInt(speedSel.value, 10) || 120) : 120;
     snakeCurrentSpeed = snakeBaseSpeed;
-    specialFood = null;
-    specialFoodTimer = 0;
-    screenShakeTicks = 0;
-    
-    document.getElementById('snake-score').innerText = snakeCurrentScore;
-    updateHighScoreDisplay();
+    snakeBody = [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 }
+    ];
+    snakeDirection = { x: 1, y: 0 };
+    snakePendingDir = { x: 1, y: 0 };
+    snakeCurrentScore = 0;
     isSnakeGameActive = true;
-    
+    isSnakePaused = false;
+
+    syncSnakeScoreboard();
     spawnSnakeFood();
-    
+
+    const overlay = document.getElementById('snake-overlay');
+    const pauseBtn = document.getElementById('snake-pause-btn');
+    if (overlay) overlay.classList.add('hidden');
+    if (pauseBtn) {
+        pauseBtn.disabled = false;
+        pauseBtn.innerText = '⏸ Pause';
+    }
+
     document.removeEventListener('keydown', captureSnakeKeyControls);
     document.addEventListener('keydown', captureSnakeKeyControls);
-    
-    document.getElementById('snake-start-btn').innerText = "🔄 Reboot Simulation";
-    
-    // Start standard engine loop
-    runNextEngineTick();
-}
 
-function runNextEngineTick() {
-    if (!isSnakeGameActive) return;
-    clearInterval(snakeGameTimer);
-    snakeGameTimer = setTimeout(() => {
-        processSnakeEngineTick();
-        runNextEngineTick();
-    }, snakeCurrentSpeed);
+    renderSnakeFrame();
+    snakeGameTimer = setInterval(processSnakeEngineTick, snakeCurrentSpeed);
 }
 
 function captureSnakeKeyControls(e) {
-    if (!isSnakeGameActive) return;
-    switch(e.key) {
-        case 'ArrowUp':    if (snakeDirection.y === 0) snakeDirection = { x: 0, y: -1 };  e.preventDefault(); break;
-        case 'ArrowDown':  if (snakeDirection.y === 0) snakeDirection = { x: 0, y: 1 };   e.preventDefault(); break;
-        case 'ArrowLeft':  if (snakeDirection.x === 0) snakeDirection = { x: -1, y: 0 };  e.preventDefault(); break;
-        case 'ArrowRight': if (snakeDirection.x === 0) snakeDirection = { x: 1, y: 0 };   e.preventDefault(); break;
+    const win = document.getElementById('app-game');
+    if (!win || win.classList.contains('hidden')) return;
+
+    if (e.key === ' ') {
+        if (isSnakeGameActive) {
+            e.preventDefault();
+            toggleSnakePause();
+        }
+        return;
     }
+    if (!isSnakeGameActive || isSnakePaused) return;
+
+    if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') { e.preventDefault(); setSnakeDirection(0, -1); }
+    else if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') { e.preventDefault(); setSnakeDirection(0, 1); }
+    else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') { e.preventDefault(); setSnakeDirection(-1, 0); }
+    else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') { e.preventDefault(); setSnakeDirection(1, 0); }
 }
 
 function spawnSnakeFood() {
-    const cellsInRow = snakeCanvas.width / snakeGridSize;
-    snakeTargetFood = {
-        x: Math.floor(Math.random() * cellsInRow),
-        y: Math.floor(Math.random() * cellsInRow)
-    };
-    
-    // Safety check against spawning inside snake body
-    for (let segment of snakeBody) {
-        if (segment.x === snakeTargetFood.x && segment.y === snakeTargetFood.y) {
-            spawnSnakeFood();
-            return;
+    if (!snakeCanvas) return;
+    const cells = snakeCanvas.width / snakeGridSize;
+    let placed = false;
+    while (!placed) {
+        const fx = Math.floor(Math.random() * cells);
+        const fy = Math.floor(Math.random() * cells);
+        if (!snakeBody.some(s => s.x === fx && s.y === fy)) {
+            snakeTargetFood = { x: fx, y: fy };
+            placed = true;
         }
     }
-
-    // Dopamine Rule: 25% chance to trigger a Golden Critical Item drop
-    if (Math.random() < 0.25 && !specialFood) {
-        triggerGoldenDrop(cellsInRow);
-    }
-}
-
-function triggerGoldenDrop(maxCells) {
-    specialFood = {
-        x: Math.floor(Math.random() * maxCells),
-        y: Math.floor(Math.random() * maxCells)
-    };
-    specialFoodTimer = 40; // Spawns with 40 frame ticks to catch it
 }
 
 function processSnakeEngineTick() {
-    const newHead = { x: snakeBody[0].x + snakeDirection.x, y: snakeBody[0].y + snakeDirection.y };
+    if (!isSnakeGameActive || isSnakePaused || !snakeCanvas) return;
+    snakeDirection = { ...snakePendingDir };
     const maxIndex = snakeCanvas.width / snakeGridSize;
-    
-    // Check boundaries & self-collision
+    const newHead = {
+        x: snakeBody[0].x + snakeDirection.x,
+        y: snakeBody[0].y + snakeDirection.y
+    };
+
     if (newHead.x < 0 || newHead.x >= maxIndex || newHead.y < 0 || newHead.y >= maxIndex) {
-        triggerSnakeGameOver(); return;
+        triggerSnakeGameOver();
+        return;
     }
-    for (let cell of snakeBody) {
-        if (newHead.x === cell.x && newHead.y === cell.y) {
-            triggerSnakeGameOver(); return;
-        }
+    if (snakeBody.some(cell => cell.x === newHead.x && cell.y === newHead.y)) {
+        triggerSnakeGameOver();
+        return;
     }
-    
+
     snakeBody.unshift(newHead);
-    let scoreGained = 0;
 
-    // Check Special Golden Food collision
-    if (specialFood && newHead.x === specialFood.x && newHead.y === specialFood.y) {
-        scoreGained = 50; // Big point payout!
-        specialFood = null;
-        screenShakeTicks = 10; // Intense screen shake
-    } 
-    // Check normal food collision
-    else if (newHead.x === snakeTargetFood.x && newHead.y === snakeTargetFood.y) {
-        scoreGained = 10;
-        foodEatenCount++;
-        screenShakeTicks = 4; // Mini pop bounce shake
+    if (newHead.x === snakeTargetFood.x && newHead.y === snakeTargetFood.y) {
+        snakeCurrentScore += 10;
+        if (snakeCurrentScore > snakeHighScore) {
+            snakeHighScore = snakeCurrentScore;
+            localStorage.setItem('soma-snake-highscore', String(snakeHighScore));
+        }
+        syncSnakeScoreboard();
         spawnSnakeFood();
+        if (typeof playSound === 'function') playSound('click');
 
-        // Speed ramp logic: Make it harder every 3 points
-        if (foodEatenCount % 3 === 0 && snakeCurrentSpeed > 50) {
-            snakeCurrentSpeed -= 12; 
+        // Gentle speed-up every 50 points
+        const nextSpeed = Math.max(58, snakeBaseSpeed - Math.floor(snakeCurrentScore / 50) * 6);
+        if (nextSpeed !== snakeCurrentSpeed) {
+            snakeCurrentSpeed = nextSpeed;
+            clearInterval(snakeGameTimer);
+            snakeGameTimer = setInterval(processSnakeEngineTick, snakeCurrentSpeed);
         }
     } else {
         snakeBody.pop();
     }
 
-    if (scoreGained > 0) {
-        snakeCurrentScore += scoreGained;
-        document.getElementById('snake-score').innerText = snakeCurrentScore;
-        
-        if (snakeCurrentScore > snakeHighScore) {
-            snakeHighScore = snakeCurrentScore;
-            localStorage.setItem('soma-snake-highscore', snakeHighScore);
-            updateHighScoreDisplay();
-        }
-    }
-
-    // Tick down special item expiration timers
-    if (specialFood) {
-        specialFoodTimer--;
-        if (specialFoodTimer <= 0) specialFood = null;
-    }
-
-    renderCanvasGraphics();
+    renderSnakeFrame();
 }
 
-function renderCanvasGraphics() {
-    snakeCtx.save();
-    
-    // Apply screen rumble offsets if active
-    if (screenShakeTicks > 0) {
-        let dx = (Math.random() - 0.5) * 4;
-        let dy = (Math.random() - 0.5) * 4;
-        snakeCtx.translate(dx, dy);
-        screenShakeTicks--;
+function renderSnakeFrame() {
+    if (!snakeCtx || !snakeCanvas) return;
+    const w = snakeCanvas.width, h = snakeCanvas.height;
+    const g = snakeCtx;
+
+    g.fillStyle = '#0f172a';
+    g.fillRect(0, 0, w, h);
+
+    // Subtle grid
+    g.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    g.lineWidth = 1;
+    for (let i = 0; i <= w; i += snakeGridSize) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke();
+        g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke();
     }
 
-    snakeCtx.clearRect(0, 0, snakeCanvas.width, snakeCanvas.height);
-    
-    // Draw Base Grid Background lines for clean retro visual structure
-    snakeCtx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
-    for(let i=0; i<snakeCanvas.width; i+=snakeGridSize) {
-        snakeCtx.beginPath(); snakeCtx.moveTo(i, 0); snakeCtx.lineTo(i, snakeCanvas.height); snakeCtx.stroke();
-        snakeCtx.beginPath(); snakeCtx.moveTo(0, i); snakeCtx.lineTo(snakeCanvas.width, i); snakeCtx.stroke();
-    }
+    // Pulsing food
+    const pulse = Math.sin(Date.now() * 0.008) * 1.4;
+    const fx = snakeTargetFood.x * snakeGridSize + snakeGridSize / 2;
+    const fy = snakeTargetFood.y * snakeGridSize + snakeGridSize / 2;
+    g.save();
+    g.shadowColor = '#f43f5e';
+    g.shadowBlur = 12;
+    g.fillStyle = '#fb7185';
+    g.beginPath();
+    g.arc(fx, fy, Math.max(4, snakeGridSize * 0.38 + pulse), 0, Math.PI * 2);
+    g.fill();
+    g.restore();
 
-    // Draw Special Golden Critical Target
-    if (specialFood) {
-        let pulseFactor = Math.abs(Math.sin(Date.now() / 100)) * 4;
-        snakeCtx.fillStyle = '#f1c40f';
-        snakeCtx.shadowColor = '#f1c40f';
-        snakeCtx.shadowBlur = 12;
-        snakeCtx.beginPath();
-        let r = (snakeGridSize / 2) + (pulseFactor / 2);
-        snakeCtx.arc(specialFood.x * snakeGridSize + (snakeGridSize/2), specialFood.y * snakeGridSize + (snakeGridSize/2), Math.max(2, r - 1), 0, Math.PI * 2);
-        snakeCtx.fill();
-        snakeCtx.shadowBlur = 0; // Clear blur layer
-    }
-    
-    // Draw Normal Apple Core
-    snakeCtx.fillStyle = '#ff7675';
-    snakeCtx.beginPath();
-    let radius = snakeGridSize / 2;
-    snakeCtx.arc(snakeTargetFood.x * snakeGridSize + radius, snakeTargetFood.y * snakeGridSize + radius, radius - 1, 0, Math.PI * 2);
-    snakeCtx.fill();
-    
-    // Draw Neon Matrix Snake
-    snakeBody.forEach((cell, idx) => {
+    // Rounded glowing snake segments
+    snakeBody.forEach((seg, idx) => {
+        const x = seg.x * snakeGridSize + 1.5;
+        const y = seg.y * snakeGridSize + 1.5;
+        const sz = snakeGridSize - 3;
+        g.save();
         if (idx === 0) {
-            snakeCtx.fillStyle = '#00cec9'; // Head glow
-            snakeCtx.shadowColor = '#00cec9';
-            snakeCtx.shadowBlur = 6;
+            g.fillStyle = '#34d399';
+            g.shadowColor = '#10b981';
+            g.shadowBlur = 10;
         } else {
-            snakeCtx.fillStyle = '#00b894'; // Tail segment
-            snakeCtx.shadowBlur = 0;
+            g.fillStyle = idx % 2 === 0 ? '#10b981' : '#059669';
         }
-        snakeCtx.fillRect(cell.x * snakeGridSize + 1, cell.y * snakeGridSize + 1, snakeGridSize - 2, snakeGridSize - 2);
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x, y, sz, sz, 4);
+        else g.rect(x, y, sz, sz);
+        g.fill();
+        g.restore();
     });
-    
-    snakeCtx.restore();
 }
 
 function triggerSnakeGameOver() {
     clearInterval(snakeGameTimer);
     isSnakeGameActive = false;
+    isSnakePaused = false;
     document.removeEventListener('keydown', captureSnakeKeyControls);
-    
-    snakeCtx.fillStyle = 'rgba(10, 10, 14, 0.85)';
-    snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
-    
-    snakeCtx.shadowColor = '#ff7675';
-    snakeCtx.shadowBlur = 15;
-    snakeCtx.fillStyle = '#ff7675';
-    snakeCtx.font = 'bold 18px Courier New';
-    snakeCtx.textAlign = 'center';
-    snakeCtx.fillText('CORE SYSTEM CRASH', snakeCanvas.width / 2, snakeCanvas.height / 2 - 10);
-    
-    snakeCtx.shadowBlur = 0;
-    snakeCtx.fillStyle = '#ffffff';
-    snakeCtx.font = '11px Courier New';
-    snakeCtx.fillText(`Final Score Matrix: ${snakeCurrentScore}`, snakeCanvas.width / 2, snakeCanvas.height / 2 + 15);
-    snakeCtx.fillText('Click Below to Patch System', snakeCanvas.width / 2, snakeCanvas.height / 2 + 35);
-    
-    document.getElementById('snake-start-btn').innerText = "🎮 Boot Next Cycle";
+
+    const overlay = document.getElementById('snake-overlay');
+    const title = document.getElementById('snake-overlay-title');
+    const sub = document.getElementById('snake-overlay-sub');
+    const startBtn = document.getElementById('snake-start-btn');
+    const pauseBtn = document.getElementById('snake-pause-btn');
+
+    if (title) title.innerText = 'Game Over';
+    if (sub) sub.innerText = `Score: ${snakeCurrentScore} · Best: ${snakeHighScore}`;
+    if (startBtn) {
+        startBtn.innerText = '↻ Play Again';
+        startBtn.onclick = initializeSnakeGame;
+    }
+    if (pauseBtn) {
+        pauseBtn.disabled = true;
+        pauseBtn.innerText = '⏸ Pause';
+    }
+    if (overlay) overlay.classList.remove('hidden');
 }
+
+document.addEventListener('DOMContentLoaded', syncSnakeScoreboard);
+
 // ==========================================
 // ⚙️ SETTINGS WINDOW TAB & HARDWARE HARDLINK DRIVERS
 // ==========================================
@@ -2513,7 +2772,30 @@ function applyWallpaperToScreens(cssBackgroundValue) {
         if (!el) return;
         el.style.backgroundImage = '';
         el.style.background = cssBackgroundValue;
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center center';
+        el.style.backgroundRepeat = 'no-repeat';
+        el.style.backgroundAttachment = 'fixed';
     });
+}
+
+
+function restoreDefaultWallpaper() {
+    localStorage.removeItem('soma-wallpaper');
+    localStorage.setItem('soma-wallpaper-mode', 'default');
+    const desktopEl = document.getElementById('desktop');
+    const lockOverlay = document.getElementById('system-auth-layer');
+    [desktopEl, lockOverlay].forEach(el => {
+        if (!el) return;
+        el.style.background = '';
+        el.style.backgroundImage = '';
+        el.style.backgroundSize = '';
+        el.style.backgroundPosition = '';
+        el.style.backgroundRepeat = '';
+        el.style.backgroundAttachment = '';
+    });
+    document.querySelectorAll('.wp-card').forEach(c => c.classList.remove('active-wp'));
+    if (typeof playSound === 'function') playSound('click');
 }
 
 function changeWallpaper(cssBackgroundValue) {
@@ -2659,18 +2941,11 @@ let chosenSetupAvatar = "🌸";
     // Read local cache to discover if this system container is initialized
     const profileSaved = localStorage.getItem('soma_profile_established');
     
-    if (profileSaved === 'true' || localStorage.getItem('soma_identity_configured') === 'true') {
+    if (false) { /* handled by unified boot flow */
         applySavedProfileCredentials();
         const authLayer = document.getElementById('system-auth-layer');
         if (authLayer) authLayer.classList.remove('hidden-auth');
-    } else {
-        const wizard = document.getElementById('setup-wizard-screen');
-        if (wizard) {
-            wizard.style.display = 'flex';
-            wizard.classList.remove('wizard-hidden');
-            wizard.style.opacity = '1';
-        }
-    }
+    } else { /* handled by unified boot flow */ }
     
     // Bind click/press triggers securely onto the lock screen
     document.addEventListener('keydown', (e) => {
@@ -2688,18 +2963,36 @@ let chosenSetupAvatar = "🌸";
 // ==========================================
 let selectedWizardAvatar = '👨‍💻';
 
+function goSetupStep(step) {
+    const p1 = document.getElementById('panel-welcome');
+    const p2 = document.getElementById('panel-user');
+    const d1 = document.getElementById('wiz-dot-1');
+    const d2 = document.getElementById('wiz-dot-2');
+    if (step === 2) {
+        if (p1) p1.classList.remove('active-panel');
+        if (p2) p2.classList.add('active-panel');
+        if (d1) d1.classList.remove('active');
+        if (d2) d2.classList.add('active');
+        setTimeout(() => document.getElementById('setup-username-input')?.focus(), 80);
+    } else {
+        if (p2) p2.classList.remove('active-panel');
+        if (p1) p1.classList.add('active-panel');
+        if (d2) d2.classList.remove('active');
+        if (d1) d1.classList.add('active');
+    }
+    if (typeof playSound === 'function') playSound('click');
+}
+
 function selectWizardEmoji(emoji, btnElement) {
     selectedWizardAvatar = emoji;
     const hiddenInput = document.getElementById('setup-selected-emoji');
     if (hiddenInput) hiddenInput.value = emoji;
-    
-    // ✨ FIX: Target .wizard-emoji-btn correctly
-    document.querySelectorAll('.wizard-emoji-btn').forEach(b => {
-        b.style.background = 'rgba(255,255,255,0.05)';
-        b.style.borderColor = 'rgba(255,255,255,0.1)';
+    document.querySelectorAll('.soma-wiz-emojis .wizard-emoji-btn').forEach(b => {
+        b.classList.remove('active');
+        b.style.background = '';
+        b.style.borderColor = '';
     });
-    btnElement.style.background = 'rgba(108, 92, 231, 0.2)';
-    btnElement.style.borderColor = '#6c5ce7';
+    if (btnElement) btnElement.classList.add('active');
 }
 // ============================================================================
 // 🪐 SOMA 2.0 HUMAN-CENTRIC STATE ENGINE LOGIC
@@ -2710,73 +3003,75 @@ let activeWizardPanelIndex = 1;
 /**
  * Handles sliding focus across step panels with responsive safety boundaries
  */
-function navigateSoma2Wizard(targetIndexIndex) {
-    if (typeof playSound === 'function') playSound('click');
-    
-    // De-allocate active layout display vectors safely
-    document.querySelectorAll('.wizard-panel').forEach(p => p.classList.remove('active-panel'));
-    document.querySelectorAll('.wizard-progress-dots .dot').forEach(d => d.classList.remove('active'));
+function navigateSoma2Wizard(step) {
+    const p1 = document.getElementById('panel-user');
+    const p2 = document.getElementById('panel-theme');
+    const d1 = document.getElementById('dot-step-1');
+    const d2 = document.getElementById('dot-step-2');
 
-    activeWizardPanelIndex = targetIndexIndex;
-    let computedPanelTargetId = 'panel-location';
-    
-    if (targetIndexIndex === 2) computedPanelTargetId = 'panel-keyboard';
-    if (targetIndexIndex === 3) computedPanelTargetId = 'panel-wifi';
-    if (targetIndexIndex === 4) computedPanelTargetId = 'panel-user';
-
-    const structuralActivePanel = document.getElementById(computedPanelTargetId);
-    if (structuralActivePanel) structuralActivePanel.classList.add('active-panel');
-
-    // Illuminate navigation milestone trackers up to current active layer index limit
-    for (let i = 1; i <= targetIndexIndex; i++) {
-        const dotInstanceElement = document.getElementById(`dot-step-${i}`);
-        if (dotInstanceElement) dotInstanceElement.classList.add('active');
+    if (step === 2) {
+        const nameInput = document.getElementById('setup-username-input');
+        if (nameInput && !nameInput.value.trim()) {
+            nameInput.focus();
+            nameInput.style.borderColor = '#f43f5e';
+            return;
+        }
+        if (nameInput) nameInput.style.borderColor = '';
+        if (p1) p1.classList.remove('active-panel');
+        if (p2) p2.classList.add('active-panel');
+        if (d1) d1.classList.remove('active');
+        if (d2) d2.classList.add('active');
+        syncWizardThemeCards();
+    } else {
+        if (p2) p2.classList.remove('active-panel');
+        if (p1) p1.classList.add('active-panel');
+        if (d2) d2.classList.remove('active');
+        if (d1) d1.classList.add('active');
     }
+    if (typeof playSound === 'function') playSound('click');
 }
 
-/**
- * Evaluates visibility parameters of the secret network key configuration inputs
- */
-function evaluateNetworkInterfaceView() {
-    const netMenuSelector = document.getElementById('setup-wifi-input');
-    const secureKeyInputBox = document.getElementById('setup-wifi-password');
-    if (!netMenuSelector || !secureKeyInputBox) return;
-
-    secureKeyInputBox.style.display = (netMenuSelector.value === 'Bypass_Offline') ? 'none' : 'block';
+function selectWizardTheme(mode) {
+    const wantsDark = mode === 'dark';
+    const isDark = document.body.classList.contains('dark-theme') || document.body.classList.contains('dark-mode');
+    if (wantsDark !== isDark && typeof toggleTheme === 'function') {
+        toggleTheme();
+    }
+    localStorage.setItem('soma-theme', wantsDark ? 'dark' : 'light');
+    syncWizardThemeCards();
 }
 
-/**
- * Commits configuration array tokens and launches the core desktop system boot framework loop
- */
+function syncWizardThemeCards() {
+    const isDark = document.body.classList.contains('dark-theme') || document.body.classList.contains('dark-mode') || localStorage.getItem('soma-theme') === 'dark';
+    const lightBtn = document.getElementById('wiz-theme-light');
+    const darkBtn = document.getElementById('wiz-theme-dark');
+    if (lightBtn) lightBtn.classList.toggle('active', !isDark);
+    if (darkBtn) darkBtn.classList.toggle('active', isDark);
+}
+
 function provisionSoma2IdentityNode() {
-    const extractedHandle = document.getElementById('setup-username-input').value.trim() || 'Creator';
-    const localizedRegionField = document.getElementById('setup-location-input').value;
-    const verifiedNetworkSSID = document.getElementById('setup-wifi-input').value;
+    const nameInput = document.getElementById('setup-username-input');
+    const emojiInput = document.getElementById('setup-selected-emoji');
+    const finalName = (nameInput?.value || '').trim() || 'Soma User';
+    const finalAvatar = (emojiInput?.value || '').trim() || '👨‍💻';
 
-    // Secure custom environment settings into local persistent structures
-    localStorage.setItem('soma_username', extractedHandle);
-    localStorage.setItem('soma_region', localizedRegionField);
-    localStorage.setItem('soma_network', verifiedNetworkSSID);
-    localStorage.setItem('soma_avatar', selectedWizardAvatar); // 🌟 Save chosen avatar
+    localStorage.setItem('soma_username', finalName);
+    localStorage.setItem('soma_avatar', finalAvatar);
+    localStorage.setItem('soma-user-name', finalName);
+    localStorage.setItem('soma-setup-done', 'true');
+    localStorage.setItem('soma_setup_complete', 'true');
+    localStorage.setItem('soma_profile_established', 'true');
     localStorage.setItem('soma_identity_configured', 'true');
 
-    // Update system presentation wrappers instantly across layouts
-    updateSystemInterfaceIdentityLabels(extractedHandle);
-    applySavedProfileCredentials(); // Apply avatar to UI
+    if (typeof applySavedProfileCredentials === 'function') applySavedProfileCredentials();
+    if (typeof syncStartMenuUser === 'function') syncStartMenuUser();
+    if (typeof syncBrowserProfileAvatar === 'function') syncBrowserProfileAvatar();
+    if (typeof updateSystemInterfaceIdentityLabels === 'function') updateSystemInterfaceIdentityLabels(finalName);
 
-    // Minimize wizard interface setup window smoothly
-    const currentSetupWizardFrame = document.getElementById('setup-wizard-screen');
-    if (currentSetupWizardFrame) {
-        currentSetupWizardFrame.style.opacity = '0';
-        setTimeout(() => {
-            currentSetupWizardFrame.style.display = 'none';
-            currentSetupWizardFrame.classList.add('wizard-hidden');
-            initializeSoma2BootSequencerAnimation();
-        }, 500);
-    }
+    showSomaLockScreenOnly();
+    if (typeof playSound === 'function') playSound('click');
 }
 
-// 🌟 Helper to load saved avatar into login & start menu
 function applySavedProfileCredentials() {
     const savedAvatar = localStorage.getItem('soma_avatar') || '👨‍💻';
     const savedName = localStorage.getItem('soma_username') || 'Creator';
@@ -2846,44 +3141,7 @@ function updateSystemInterfaceIdentityLabels(targetNameString) {
 // ============================================================================
     // Structural Guard: Keep old legacy BIOS screens completely disabled
 
-    const currentProfileSystemConfigurationCheck = localStorage.getItem('soma_identity_configured');
-    const operatingSystemWizardContainer = document.getElementById('setup-wizard-screen');
-    const operatingSystemAuthOverlay = document.getElementById('system-auth-layer');
-
-    if (currentProfileSystemConfigurationCheck === 'true') {
-        // 🛑 STEP OVERRIDE: User setup is already complete. Burn the wizard display.
-        if (operatingSystemWizardContainer) {
-            operatingSystemWizardContainer.style.display = 'none';
-            operatingSystemWizardContainer.classList.add('wizard-hidden');
-        }
-        
-        // Fetch cached preferences and populate the UI shell
-        const structuralNameCache = localStorage.getItem('soma_username') || 'Creator';
-        updateSystemInterfaceIdentityLabels(structuralNameCache);
-        
-        // Send user straight to the authenticated lock screen environment
-        if (operatingSystemAuthOverlay) {
-            operatingSystemAuthOverlay.classList.remove('hidden-auth');
-            operatingSystemAuthOverlay.style.display = 'flex'; 
-        }
-    } else {
-        // 🟢 FRESH SYSTEM RUN: Bring up the premium interactive setup loop wizard
-        if (operatingSystemWizardContainer) {
-            operatingSystemWizardContainer.style.display = 'flex';
-            setTimeout(() => {
-                operatingSystemWizardContainer.classList.remove('wizard-hidden');
-                operatingSystemWizardContainer.style.opacity = '1';
-            }, 50);
-        }
-        
-        // Ensure standard UI layers remain hidden until authorization sequence initiates
-        if (operatingSystemAuthOverlay) {
-            operatingSystemAuthOverlay.classList.add('hidden-auth');
-            operatingSystemAuthOverlay.style.display = 'none';
-        }
-    }
-
-
+    // Unified boot routing handled in Step 1 after #boot-screen fades out
 
 // ==========================================
 // ⏳ STAGE 3: RUNTIME LOADING DECK MATRIX
@@ -3255,62 +3513,147 @@ function deleteSomaCalendarEvent(idx) {
 let photoScaleFactor = 1.0;
 let photoRotationDegrees = 0;
 
+let _somaBuiltInPhotoSamples = null;
+
+function getSomaBuiltInPhotoSamples() {
+    if (_somaBuiltInPhotoSamples) return _somaBuiltInPhotoSamples;
+
+    function makeCanvasArt(drawFn, name) {
+        const c = document.createElement('canvas');
+        c.width = 640;
+        c.height = 480;
+        drawFn(c.getContext('2d'), c.width, c.height);
+        return { idbId: null, isSample: true, name, url: c.toDataURL('image/png') };
+    }
+
+    _somaBuiltInPhotoSamples = [
+        makeCanvasArt((g, w, h) => {
+            const bg = g.createLinearGradient(0, 0, 0, h);
+            bg.addColorStop(0, '#0f172a');
+            bg.addColorStop(0.55, '#312e81');
+            bg.addColorStop(1, '#0d9488');
+            g.fillStyle = bg;
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = '#fde68a';
+            g.beginPath(); g.arc(w * 0.78, h * 0.24, 42, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#1e1b4b';
+            g.beginPath(); g.moveTo(0, h); g.lineTo(0, h * 0.68); g.quadraticCurveTo(w * 0.28, h * 0.45, w * 0.56, h * 0.72); g.quadraticCurveTo(w * 0.8, h * 0.52, w, h * 0.7); g.lineTo(w, h); g.closePath(); g.fill();
+            g.fillStyle = 'rgba(255,255,255,0.75)';
+            [[90,80],[180,120],[270,60],[390,95],[480,150],[560,70]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,2,0,Math.PI*2);g.fill();});
+        }, 'Aurora Peaks'),
+
+        makeCanvasArt((g, w, h) => {
+            const bg = g.createLinearGradient(0, 0, w, h);
+            bg.addColorStop(0, '#ffe5ec');
+            bg.addColorStop(0.5, '#ffb3c6');
+            bg.addColorStop(1, '#a29bfe');
+            g.fillStyle = bg;
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = 'rgba(255,255,255,0.85)';
+            g.beginPath(); g.arc(w * 0.5, h * 0.48, 86, 0, Math.PI * 2); g.fill();
+            g.fillStyle = 'rgba(255,255,255,0.35)';
+            g.beginPath(); g.arc(w * 0.5, h * 0.48, 128, 0, Math.PI * 2); g.fill();
+            g.fillStyle = 'rgba(74,53,56,0.12)';
+            g.fillRect(0, h * 0.66, w, h * 0.34);
+        }, 'Blossom Dawn'),
+
+        makeCanvasArt((g, w, h) => {
+            const bg = g.createLinearGradient(0, 0, 0, h);
+            bg.addColorStop(0, '#ff758c');
+            bg.addColorStop(0.55, '#ff9a9e');
+            bg.addColorStop(1, '#2b1c1e');
+            g.fillStyle = bg;
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = '#fef08a';
+            g.beginPath(); g.arc(w * 0.5, h * 0.62, 64, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#1f1416';
+            g.fillRect(0, h * 0.65, w, h * 0.35);
+            g.fillStyle = 'rgba(254,240,138,0.3)';
+            g.fillRect(w * 0.34, h * 0.68, w * 0.32, 6);
+            g.fillRect(w * 0.4, h * 0.72, w * 0.2, 4);
+        }, 'Warm Horizon')
+    ];
+
+    return _somaBuiltInPhotoSamples;
+}
+
 function getSomaPhotoList() {
-    if (typeof somaFileSystem === 'undefined' || !somaFileSystem['my-space/pictures']?.items) return [];
-    return somaFileSystem['my-space/pictures'].items
-        .filter(i => i.type === 'image' && i.content)
-        .map(i => ({ idbId: i.idbId || null, name: i.name, url: i.content }));
+    const userPhotos = (typeof somaFileSystem !== 'undefined' && somaFileSystem['my-space/pictures']?.items)
+        ? somaFileSystem['my-space/pictures'].items
+            .filter(i => i.type === 'image' && i.content)
+            .map(i => ({ idbId: i.idbId || null, isSample: false, name: i.name, url: i.content }))
+        : [];
+    return userPhotos;
 }
 
 let currentViewedPhotoUrl = null;
 let currentViewedPhotoName = null;
+let currentViewedPhotoIsSample = false;
 
 function renderSomaPhotosGallery() {
     const recentsRow = document.getElementById('soma-recents-row');
     const allRow = document.getElementById('soma-all-photos-row');
     const allHeading = document.getElementById('soma-all-photos-heading');
+    const countPill = document.getElementById('soma-photo-count-pill');
     if (!recentsRow || !allRow) return;
 
-    const photos = getSomaPhotoList();
-    if (allHeading) allHeading.innerText = `All Photos (${photos.length})`;
+    const userPhotos = getSomaPhotoList();
+    const samples = getSomaBuiltInPhotoSamples();
+    const displayPhotos = userPhotos.length > 0 ? userPhotos : samples;
 
-    if (photos.length === 0) {
-        const emptyHtml = `<div style="grid-column:1/-1;text-align:center;padding:34px 16px;color:var(--text-muted);font-size:0.86rem;">🖼️ No photos yet. Take a photo with <b>Camera</b> or draw in <b>Paint</b>!</div>`;
-        recentsRow.innerHTML = emptyHtml;
-        allRow.innerHTML = '';
-        return;
-    }
+    if (countPill) countPill.innerText = String(userPhotos.length);
+    if (allHeading) allHeading.innerText = userPhotos.length > 0 ? `All Photos (${userPhotos.length})` : 'Built-in Gallery Samples';
 
     const makeTile = (p) => {
         const safeUrl = encodeURIComponent(p.url);
         const safeName = encodeURIComponent(p.name);
+        const sampleFlag = p.isSample ? 'true' : 'false';
+        const badgeHtml = p.isSample ? '<span class="soma-photo-sample-tag">Sample</span>' : '';
+        const delBtn = p.isSample ? '' : `<button class="soma-photo-del-badge" title="Delete Photo" onclick="event.stopPropagation(); deletePhotoByUrl('${safeUrl}', '${safeName}')">✕</button>`;
         return `
-            <div class="soma-photo-tile" onclick="openSomaPhotoFromEncoded('${safeUrl}', '${safeName}')" title="${p.name}">
+            <div class="soma-photo-tile" onclick="openSomaPhotoFromEncoded('${safeUrl}', '${safeName}', ${sampleFlag})" title="${p.name}">
                 <img src="${p.url}" alt="${p.name}" loading="lazy" />
-                <button class="soma-photo-del-badge" title="Delete Photo" onclick="event.stopPropagation(); deletePhotoByUrl('${safeUrl}', '${safeName}')">✕</button>
+                ${badgeHtml}
+                ${delBtn}
+                <div class="soma-photo-caption">${p.name}</div>
             </div>
         `;
     };
 
-    recentsRow.innerHTML = photos.slice(0, 4).map(makeTile).join('');
-    allRow.innerHTML = photos.map(makeTile).join('');
+    if (userPhotos.length === 0) {
+        recentsRow.innerHTML = `
+            <div class="soma-photos-empty-card">
+                <div>
+                    <div style="font-weight:700;font-size:0.9rem;color:var(--text-color);">No personal photos yet</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Snap one in Camera or draw in Paint to fill your Recents.</div>
+                </div>
+                <button class="soma-photos-action-pill" onclick="openCameraApp('app-camera')">📸 Take Photo</button>
+            </div>
+        `;
+        allRow.innerHTML = samples.map(makeTile).join('');
+    } else {
+        recentsRow.innerHTML = userPhotos.slice(0, 4).map(makeTile).join('');
+        allRow.innerHTML = displayPhotos.map(makeTile).join('');
+    }
 }
 
-function openSomaPhotoFromEncoded(encodedUrl, encodedName) {
-    loadSelectedPhotoAsset(decodeURIComponent(encodedUrl), decodeURIComponent(encodedName));
+function openSomaPhotoFromEncoded(encodedUrl, encodedName, isSample = false) {
+    loadSelectedPhotoAsset(decodeURIComponent(encodedUrl), decodeURIComponent(encodedName), isSample);
 }
 
-function loadSelectedPhotoAsset(imgUrlPath, titleName = 'Photo') {
+function loadSelectedPhotoAsset(imgUrlPath, titleName = 'Photo', isSample = false) {
     if (typeof playSound === 'function') playSound('click');
 
     currentViewedPhotoUrl = imgUrlPath;
     currentViewedPhotoName = titleName;
+    currentViewedPhotoIsSample = isSample;
 
     const gallery = document.getElementById('photo-gallery-grid');
     const stage = document.getElementById('photo-stage-wrapper');
     const img = document.getElementById('pic-viewer-render-target');
     const toolbar = document.getElementById('photo-toolbar-matrix');
     const headerTitle = document.getElementById('photo-header-title');
+    const delBtn = document.getElementById('photo-viewer-delete-btn');
 
     photoScaleFactor = 1.0;
     photoRotationDegrees = 0;
@@ -3321,9 +3664,18 @@ function loadSelectedPhotoAsset(imgUrlPath, titleName = 'Photo') {
         img.src = imgUrlPath;
         img.style.display = 'block';
     }
+    if (delBtn) delBtn.style.display = isSample ? 'none' : 'inline-flex';
     if (gallery) gallery.style.display = 'none';
     if (stage) stage.style.display = 'flex';
     if (toolbar) toolbar.style.display = 'flex';
+}
+
+function downloadCurrentViewedPhoto() {
+    if (!currentViewedPhotoUrl) return;
+    const link = document.createElement('a');
+    link.download = `${(currentViewedPhotoName || 'soma_photo').replace(/[^a-z0-9._-]+/gi, '_')}.png`;
+    link.href = currentViewedPhotoUrl;
+    link.click();
 }
 
 async function deletePhotoByUrl(encodedUrl, encodedName) {
@@ -3342,18 +3694,18 @@ async function deletePhotoByUrl(encodedUrl, encodedName) {
 
     renderSomaPhotosGallery();
     if (currentActiveDirectoryKey === 'my-space/pictures' && typeof openWindow === 'function') {
-        openWindow('my-space/pictures');
+        openWindow('my-space/pictures', true);
     }
 }
 
 function deleteCurrentViewedPhoto() {
-    if (!currentViewedPhotoUrl) return;
+    if (!currentViewedPhotoUrl || currentViewedPhotoIsSample) return;
     deletePhotoByUrl(encodeURIComponent(currentViewedPhotoUrl), encodeURIComponent(currentViewedPhotoName || ''));
     resetPhotoViewer();
 }
 
-function resetPhotoViewer() {
-    if (typeof playSound === 'function') playSound('click');
+function resetPhotoViewer(silent = false) {
+    if (!silent && typeof playSound === 'function') playSound('click');
 
     const gallery = document.getElementById('photo-gallery-grid');
     const stage = document.getElementById('photo-stage-wrapper');
@@ -3617,7 +3969,7 @@ async function toggleCameraVideoRecording() {
             }
             if (typeof renderSomaVideoRecents === 'function') renderSomaVideoRecents();
             if (currentActiveDirectoryKey === 'my-space/videos' && typeof openWindow === 'function') {
-                openWindow('my-space/videos');
+                openWindow('my-space/videos', true);
             }
             somaAlert('Video Saved', `Saved as ${videoName} in Video Player.`, '🎬');
         };
@@ -4437,16 +4789,18 @@ function getOrCreateActiveSession() {
     return session;
 }
 
-function recordSomaAiMessage(sender, html, kind = 'text', meta = null) {
+function recordSomaAiMessage(sender, html, kind = 'text', meta = null, msgId = null) {
     const session = getOrCreateActiveSession();
     if (sender === 'user' && session.messages.length === 0) {
         const clean = html.replace(/<[^>]*>/g, '').trim();
         session.title = clean.length > 28 ? clean.slice(0, 28) + '...' : (clean || 'Chat');
     }
-    session.messages.push({ sender, html, kind, meta });
+    const id = msgId || `m_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    session.messages.push({ msgId: id, sender, html, kind, meta });
     session.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     saveSomaAiSessions();
     renderSomaAiHistoryList();
+    return id;
 }
 
 function toggleSomaAiHistory() {
@@ -4493,25 +4847,28 @@ function openSomaAiSession(sessionId) {
     session.messages.forEach(m => {
         const bubble = addSomaChatBubble(m.sender, m.html);
         if (m.kind === 'image' && m.meta) {
-            renderChatImageWithLoader(bubble, m.meta, true);
+            renderChatImageWithLoader(bubble, m.meta, true, m.msgId);
         } else if (m.kind === 'video' && m.meta) {
-            renderChatVideoWithLoader(bubble, m.meta, true);
+            renderChatVideoWithLoader(bubble, m.meta, true, m.msgId);
         } else if (m.kind === 'file' && m.meta) {
             appendChatFileCard(bubble, m.meta.fileName, m.meta.content);
         }
     });
 
     renderSomaAiHistoryList();
+    closeSomaAiSidebarIfCompact();
 }
 
 function startNewSomaAiChat() {
     activeSomaSessionId = null;
+    _somaActiveRng = Math.random;
     const feed = document.getElementById('soma-ai-chat-feed');
     if (feed) {
         feed.innerHTML = '';
         addSomaChatBubble('ai', SOMA_AI_WELCOME_HTML);
     }
     renderSomaAiHistoryList();
+    closeSomaAiSidebarIfCompact();
 }
 
 function clearCurrentSomaAiChat() {
@@ -4546,7 +4903,62 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSomaAiHistoryList();
 });
 
-function runSomaAiPrompt(rawText, fromVoice = false) {
+async function fetchSomaWikiOverview(query) {
+    const clean = (query || '').trim();
+    if (!clean) return null;
+
+    if (clean.toLowerCase().includes('soma os')) {
+        return {
+            title: 'Soma OS',
+            extract: 'Soma OS is a lightweight web-based desktop operating system built with HTML, CSS, and JavaScript. It runs in your browser with localStorage and IndexedDB storage, featuring window controls, Soma AI, Camera, Photos, Video Player, Audio Studio, Notepad, Paint, Calendar, Tasks, and Soma Browser.',
+            url: 'https://github.com/Mohith933/SomaOS'
+        };
+    }
+
+    try {
+        const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&utf8=&format=json&origin=*&srsearch=${encodeURIComponent(clean)}`;
+        const srResp = await fetch(searchUrl);
+        if (!srResp.ok) return null;
+        const srData = await srResp.json();
+        const hit = srData?.query?.search?.[0];
+        if (!hit) return null;
+
+        const sumResp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`);
+        if (!sumResp.ok) return null;
+        const sumData = await sumResp.json();
+        if (!sumData?.extract) return null;
+
+        return {
+            title: sumData.title || hit.title,
+            extract: sumData.extract,
+            url: sumData?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`
+        };
+    } catch (e) {
+        return null;
+    }
+}
+
+function extractSomaVisualTopic(rawText) {
+    return (rawText || '')
+        .replace(/\b(create|generate|make|draw|show|render|build|give me|please|an?|the|dynamic|new|another|version|of|about|for|image|picture|diagram|paint|video|gif|animate|animation|moving|remix)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function getLastSomaVisualMessage(kindHint = null) {
+    if (!activeSomaSessionId) return null;
+    const session = somaAiSessions.find(s => s.id === activeSomaSessionId);
+    if (!session || !session.messages) return null;
+    for (let i = session.messages.length - 1; i >= 0; i--) {
+        const m = session.messages[i];
+        if ((m.kind === 'image' || m.kind === 'video') && m.meta) {
+            if (!kindHint || m.kind === kindHint) return m;
+        }
+    }
+    return null;
+}
+
+async function runSomaAiPrompt(rawText, fromVoice = false) {
     const aiWin = document.getElementById('app-soma-ai');
     if (aiWin && (aiWin.classList.contains('hidden') || aiWin.classList.contains('minimized'))) {
         openApp('app-soma-ai');
@@ -4557,71 +4969,445 @@ function runSomaAiPrompt(rawText, fromVoice = false) {
     recordSomaAiMessage('user', rawText, 'text');
 
     const cmd = rawText.trim().toLowerCase();
+    const isRemixCmd = /\b(remix|another version|new version|regenerate)\b/i.test(cmd);
 
-    // 1. VIDEO / 2D GIF (Canvas real-time movement + loading screen)
+    // 0. TEXT-ONLY REMIX (creates a NEW message, leaving old saved messages untouched)
+    if (isRemixCmd) {
+        const wantsVideo = cmd.includes('video') || cmd.includes('gif') || cmd.includes('animate') || cmd.includes('animation');
+        const wantsImage = cmd.includes('image') || cmd.includes('draw') || cmd.includes('picture') || cmd.includes('diagram');
+        const prev = getLastSomaVisualMessage(wantsVideo ? 'video' : (wantsImage ? 'image' : null));
+        const customTopic = extractSomaVisualTopic(rawText);
+
+        _somaActiveRng = Math.random;
+        if (wantsVideo || (!wantsImage && prev && prev.kind === 'video')) {
+            const subject = customTopic ? detectVisualSubject(cmd, customTopic) : (prev ? { key: prev.meta.key, label: prev.meta.label, topic: prev.meta.topic } : detectVisualSubject(cmd, rawText));
+            const cfg = makeDynamicVideoConfig(subject.key);
+            const meta = { ...subject, cfg };
+            const bubble = addSomaChatBubble('ai', `Rendering remixed 2D animation for <b>${subject.label}</b>...`);
+            const msgId = recordSomaAiMessage('ai', `2D Animation (Remix): <b>${subject.label}</b>`, 'video', meta);
+            renderChatVideoWithLoader(bubble, meta, false, msgId);
+            if (fromVoice) speakSomaAiReply(`Created a new animation version of ${subject.label}.`);
+            return;
+        }
+        if (wantsImage || (prev && prev.kind === 'image')) {
+            const subject = customTopic ? detectVisualSubject(cmd, customTopic) : (prev ? { key: prev.meta.key, label: prev.meta.label, topic: prev.meta.topic } : detectVisualSubject(cmd, rawText));
+            const seed = Math.floor(Math.random() * 1000000000) + 1;
+            const meta = { ...subject, seed };
+            const bubble = addSomaChatBubble('ai', `Drawing remixed visual for <b>${subject.label}</b>...`);
+            const msgId = recordSomaAiMessage('ai', `Visual (Remix): <b>${subject.label}</b>`, 'image', meta);
+            renderChatImageWithLoader(bubble, meta, false, msgId);
+            if (fromVoice) speakSomaAiReply(`Created a new visual version of ${subject.label}.`);
+            return;
+        }
+    }
+
+    // 1. VIDEO / 2D GIF (Lock exact cfg so reopened chats never change)
     if (cmd.includes('video') || cmd.includes('gif') || cmd.includes('animate') || cmd.includes('animation') || cmd.includes('moving')) {
-        const subject = detectVisualSubject(cmd);
+        _somaActiveRng = Math.random;
+        const subject = detectVisualSubject(cmd, rawText);
+        const cfg = makeDynamicVideoConfig(subject.key);
+        const meta = { ...subject, cfg };
         const labelHtml = `Rendering 2D animation for <b>${subject.label}</b>...`;
         const bubble = addSomaChatBubble('ai', labelHtml);
-        renderChatVideoWithLoader(bubble, subject);
-        recordSomaAiMessage('ai', `2D Animation: <b>${subject.label}</b>`, 'video', subject);
-        if (fromVoice) speakSomaAiReply(`Creating a 2D moving animation of ${subject.label}.`);
+        const msgId = recordSomaAiMessage('ai', `2D Animation: <b>${subject.label}</b>`, 'video', meta);
+        renderChatVideoWithLoader(bubble, meta, false, msgId);
+        if (fromVoice) speakSomaAiReply(`Creating a 2D animation of ${subject.label}.`);
         return;
     }
 
-    // 2. IMAGE / DIAGRAM (Canvas draw + loading screen)
+    // 2. IMAGE / DIAGRAM (Lock exact seed so reopened chats never change)
     if (cmd.includes('image') || cmd.includes('draw') || cmd.includes('picture') || cmd.includes('diagram') || cmd.includes('paint')
+        || cmd.includes('poster') || cmd.includes('chart') || cmd.includes('graph') || cmd.includes('landscape') || cmd.includes('sunrise')
+        || cmd.includes('sunset') || cmd.includes('ocean') || cmd.includes('city') || cmd.includes('skyline')
         || cmd.includes('bird') || cmd.includes('pigeon') || cmd.includes('house') || cmd.includes('tree') || cmd.includes('solar')) {
-        const subject = detectVisualSubject(cmd);
-        const labelHtml = `Generating diagram for <b>${subject.label}</b>...`;
+        _somaActiveRng = Math.random;
+        const subject = detectVisualSubject(cmd, rawText);
+        const seed = Math.floor(Math.random() * 1000000000) + 1;
+        const meta = { ...subject, seed };
+        const labelHtml = `Generating visual for <b>${subject.label}</b>...`;
         const bubble = addSomaChatBubble('ai', labelHtml);
-        renderChatImageWithLoader(bubble, subject);
-        recordSomaAiMessage('ai', `Diagram: <b>${subject.label}</b>`, 'image', subject);
-        if (fromVoice) speakSomaAiReply(`Here is your diagram of ${subject.label}.`);
+        const msgId = recordSomaAiMessage('ai', `Visual: <b>${subject.label}</b>`, 'image', meta);
+        renderChatImageWithLoader(bubble, meta, false, msgId);
+        if (fromVoice) speakSomaAiReply(`Here is a visual of ${subject.label}.`);
         return;
     }
 
-    // 3. FILE CREATION (Text file card in chat)
+    // 3. FILE CREATION (Live Wikipedia summary -> saved to My Space/Documents + Notepad)
     if (cmd.includes('file') || cmd.includes('document') || cmd.includes('download')) {
-        const topic = rawText.replace(/create\s+(a\s+)?file\s*(about|on|for)?/i, '').trim() || 'Soma Notes';
-        const essay = buildEasyTextContent(topic);
-        const fileName = `${essay.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.txt`;
-        const labelHtml = `Here is your file <b>${fileName}</b>:`;
-        const bubble = addSomaChatBubble('ai', labelHtml);
-        appendChatFileCard(bubble, fileName, essay.body);
-        recordSomaAiMessage('ai', labelHtml, 'file', { fileName, content: essay.body });
-        if (fromVoice) speakSomaAiReply(`I created the file ${fileName} for you.`);
+        const topic = rawText.replace(/create\s+(a\s+)?(text\s+)?file\s*(about|on|for)?/i, '').trim() || 'Soma Notes';
+        const bubble = addSomaChatBubble('ai', `📄 <i>Creating file for "${topic}"...</i>`);
+        const wiki = await fetchSomaWikiOverview(topic);
+        const fallback = buildEasyTextContent(topic);
+        const title = wiki ? wiki.title : fallback.title;
+        const bodyText = wiki
+            ? `${wiki.title}\n\n${wiki.extract}\n\nSource: ${wiki.url}`
+            : fallback.body;
+        const fileName = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.txt`;
+
+        // Save directly into My Space -> Documents (shows up in File Window & Notepad tabs)
+        if (typeof somaFileSystem !== 'undefined' && somaFileSystem['my-space/documents']) {
+            const existing = somaFileSystem['my-space/documents'].items.find(i => i.name === fileName);
+            if (existing) {
+                existing.content = bodyText;
+            } else {
+                somaFileSystem['my-space/documents'].items.unshift({
+                    icon: '📝',
+                    name: fileName,
+                    type: 'file',
+                    content: bodyText,
+                    meta: 'Saved by Soma AI'
+                });
+            }
+            if (typeof commitFileSystem === 'function') commitFileSystem();
+            if (typeof renderNotepadFilesList === 'function') renderNotepadFilesList();
+            if (typeof openWindow === 'function' && currentActiveDirectoryKey === 'my-space/documents' && !document.getElementById('system-window')?.classList.contains('hidden')) {
+                openWindow('my-space/documents', true);
+            }
+        }
+
+        const labelHtml = `Saved <b>${fileName}</b> to <b>My Space → Documents</b>:`;
+        if (bubble) bubble.innerHTML = labelHtml;
+        appendChatFileCard(bubble, fileName, bodyText);
+        recordSomaAiMessage('ai', labelHtml, 'file', { fileName, content: bodyText });
+        if (fromVoice) speakSomaAiReply(`I created and saved ${fileName} to your Documents.`);
         return;
     }
 
-    // 4. TEXT / ESSAY / GENERAL CHAT
-    const replyObj = buildChatTextReply(rawText);
-    addSomaChatBubble('ai', replyObj.html);
-    recordSomaAiMessage('ai', replyObj.html, 'text');
-    if (fromVoice) speakSomaAiReply(replyObj.spoken);
+    // 4. QUICK GREETING / TIME
+    if (/^(hi|hello|hey)\b/i.test(cmd)) {
+        const reply = 'Hello! Ask me anything (powered by live Wikipedia overview), or ask for <b>images</b>, <b>2D animations</b>, or <b>files</b>! Type <b>remix</b> anytime for a new version.';
+        addSomaChatBubble('ai', reply);
+        recordSomaAiMessage('ai', reply, 'text');
+        if (fromVoice) speakSomaAiReply('Hello! Ask me anything, or ask for an image, animation, or file.');
+        return;
+    }
+    if (cmd.includes('time')) {
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const reply = `The current time is <b>${nowStr}</b>.`;
+        addSomaChatBubble('ai', reply);
+        recordSomaAiMessage('ai', reply, 'text');
+        if (fromVoice) speakSomaAiReply(`The current time is ${nowStr}.`);
+        return;
+    }
+
+    // 5. LIVE WIKIPEDIA OVERVIEW (just like Soma Browser AI Overview)
+    const searchTopic = rawText
+        .replace(/^(write|tell me|explain|what is|who is|about|give me)\s+(an?\s+)?(easy\s+)?(essay\s+)?(about|on|of)?/i, '')
+        .trim() || rawText.trim();
+
+    const loadingBubble = addSomaChatBubble('ai', `🌙 <i>Checking Wikipedia for "${searchTopic}"...</i>`);
+    const wiki = await fetchSomaWikiOverview(searchTopic);
+
+    let finalHtml = '';
+    let spokenText = '';
+    if (wiki) {
+        const shortUrl = wiki.url.replace(/^https?:\/\//, '');
+        finalHtml = `<b>🌙 ${wiki.title}</b><br><span style="display:block;margin-top:4px;">${wiki.extract}</span><div style="margin-top:6px;font-size:0.72rem;opacity:0.8;">Source: <a href="${wiki.url}" target="_blank" style="color:var(--accent-color);text-decoration:underline;">${shortUrl.length > 42 ? shortUrl.slice(0, 42) + '...' : shortUrl}</a></div>`;
+        spokenText = `${wiki.title}. ${wiki.extract}`;
+    } else {
+        const fallback = buildChatTextReply(rawText);
+        finalHtml = fallback.html;
+        spokenText = fallback.spoken;
+    }
+
+    if (loadingBubble) loadingBubble.innerHTML = finalHtml;
+    const feed = document.getElementById('soma-ai-chat-feed');
+    if (feed) feed.scrollTop = feed.scrollHeight;
+    recordSomaAiMessage('ai', finalHtml, 'text');
+    if (fromVoice) speakSomaAiReply(spokenText);
 }
 
-function detectVisualSubject(cmd) {
-    if (cmd.includes('pigeon')) return { key: 'pigeon', label: 'Pigeon 🕊️' };
-    if (cmd.includes('bird')) return { key: 'bird', label: 'Bird 🐦' };
-    if (cmd.includes('car')) return { key: 'car', label: 'Moving Car 🚗' };
-    if (cmd.includes('solar') || cmd.includes('planet') || cmd.includes('space')) return { key: 'solar', label: 'Solar System 🪐' };
-    if (cmd.includes('house') || cmd.includes('home')) return { key: 'house', label: 'House 🏠' };
-    if (cmd.includes('tree')) return { key: 'tree', label: 'Tree 🌳' };
-    return { key: 'bird', label: 'Bird 🐦' };
+function detectVisualSubject(cmd, rawText = '') {
+    const cleanTopic = extractSomaVisualTopic(rawText) || (rawText || 'Topic').trim();
+    const titleTopic = cleanTopic.length > 26 ? cleanTopic.slice(0, 26) + '...' : cleanTopic;
+    if (cmd.includes('ocean') || cmd.includes('sea') || cmd.includes('wave') || cmd.includes('beach')) return { key: 'ocean', label: 'Ocean Waves 🌊', topic: titleTopic };
+    if (cmd.includes('sunrise') || cmd.includes('sunset') || cmd.includes('mountain') || cmd.includes('landscape') || cmd.includes('nature') || cmd.includes('hill')) return { key: 'landscape', label: 'Landscape Horizon 🌄', topic: titleTopic };
+    if (cmd.includes('city') || cmd.includes('skyline') || cmd.includes('building') || cmd.includes('town')) return { key: 'city', label: 'City Skyline 🏙️', topic: titleTopic };
+    if (cmd.includes('rain') || cmd.includes('weather') || cmd.includes('storm') || cmd.includes('cloud')) return { key: 'rain', label: 'Rain & Weather 🌧️', topic: titleTopic };
+    if (cmd.includes('chart') || cmd.includes('graph') || cmd.includes('data') || cmd.includes('stats') || cmd.includes('analytics')) return { key: 'chart', label: 'Data Chart 📊', topic: titleTopic };
+    if (cmd.includes('clock') || cmd.includes('timer') || cmd.includes('watch')) return { key: 'clock', label: 'Clock Dial 🕒', topic: titleTopic };
+    if (cmd.includes('heart') || cmd.includes('pulse') || cmd.includes('beat') || cmd.includes('love')) return { key: 'heart', label: 'Pulse & Heartbeat ❤️', topic: titleTopic };
+    if (cmd.includes('solar') || cmd.includes('planet') || cmd.includes('space') || cmd.includes('rocket') || cmd.includes('orbit') || cmd.includes('moon') || cmd.includes('star')) return { key: 'solar', label: 'Solar & Space Orbit 🪐', topic: titleTopic };
+    if (cmd.includes('car') || cmd.includes('drive') || cmd.includes('road') || cmd.includes('traffic')) return { key: 'car', label: 'Moving Car 🚗', topic: titleTopic };
+    if (cmd.includes('house') || cmd.includes('home')) return { key: 'house', label: 'House 🏠', topic: titleTopic };
+    if (cmd.includes('tree') || cmd.includes('forest') || cmd.includes('plant')) return { key: 'tree', label: 'Tree 🌳', topic: titleTopic };
+    if (cmd.includes('pigeon')) return { key: 'pigeon', label: 'Pigeon 🕊️', topic: titleTopic };
+    if (cmd.includes('bird')) return { key: 'bird', label: 'Bird 🐦', topic: titleTopic };
+    return { key: 'topic', label: titleTopic || 'Visual Card ✨', topic: titleTopic || 'Soma Visual' };
 }
 
 // ===================================================
 // 🎨 CANVAS IMAGE / DIAGRAM WITH LOADING SCREEN
 // ===================================================
-function renderChatImageWithLoader(bubble, subject, skipLoader = false) {
+let _somaActiveRng = Math.random;
+
+function createSeededRng(seed) {
+    let s = (Number(seed) >>> 0) || 1;
+    return function() {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function somaRand(min, max) {
+    return min + _somaActiveRng() * (max - min);
+}
+
+function somaPick(arr) {
+    return arr[Math.floor(_somaActiveRng() * arr.length)];
+}
+
+function updateStoredSomaMessageMeta(msgId, newMeta) {
+    if (!msgId) return;
+    for (const s of somaAiSessions) {
+        const found = (s.messages || []).find(m => m.msgId === msgId);
+        if (found) {
+            found.meta = newMeta;
+            saveSomaAiSessions();
+            break;
+        }
+    }
+}
+
+// ===================================================
+// 🎨 TOPIC-MATCHED CANVAS IMAGES (SEED-LOCKED, TEXT-ONLY REMIX)
+// ===================================================
+function showSomaToast(message, durationMs = 4200, actionLabel = null, onAction = null) {
+    let container = document.getElementById('soma-toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'soma-toast-container';
+        container.style.cssText = [
+            'position:fixed',
+            'bottom:68px',
+            'right:18px',
+            'z-index:9999',
+            'display:flex',
+            'flex-direction:column',
+            'gap:8px',
+            'pointer-events:none'
+        ].join(';');
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.style.cssText = [
+        'background:var(--panel-bg, rgba(15,23,42,0.92))',
+        'color:var(--text-color, #f8fafc)',
+        'border:1px solid rgba(255,255,255,0.18)',
+        'backdrop-filter:blur(16px)',
+        '-webkit-backdrop-filter:blur(16px)',
+        'padding:10px 14px',
+        'border-radius:14px',
+        'font-size:0.84rem',
+        'font-weight:500',
+        'box-shadow:0 10px 28px rgba(0,0,0,0.32)',
+        'display:flex',
+        'align-items:center',
+        'gap:12px',
+        'opacity:0',
+        'transform:translateY(10px)',
+        'transition:opacity 0.22s ease, transform 0.22s ease',
+        'pointer-events:auto',
+        'white-space:nowrap'
+    ].join(';');
+
+    const msgSpan = document.createElement('span');
+    msgSpan.textContent = message;
+    toast.appendChild(msgSpan);
+
+    let closed = false;
+    const dismiss = () => {
+        if (closed) return;
+        closed = true;
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(10px)';
+        setTimeout(() => toast.remove(), 250);
+    };
+
+    if (actionLabel && typeof onAction === 'function') {
+        const actionBtn = document.createElement('button');
+        actionBtn.textContent = actionLabel;
+        actionBtn.style.cssText = [
+            'background:var(--accent-color, #6c5ce7)',
+            'color:#fff',
+            'border:none',
+            'border-radius:8px',
+            'padding:4px 10px',
+            'font-size:0.78rem',
+            'font-weight:600',
+            'cursor:pointer'
+        ].join(';');
+        actionBtn.onclick = () => {
+            dismiss();
+            onAction();
+        };
+        toast.appendChild(actionBtn);
+    }
+
+    container.appendChild(toast);
+    requestAnimationFrame(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateY(0)';
+    });
+
+    setTimeout(dismiss, durationMs);
+}
+
+function saveSomaAiCanvasImage(canvasEl, subject, activeSeed, btn) {
+    if (!canvasEl) return;
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Saving...';
+    }
+    const cleanKey = (subject?.key || 'visual').replace(/[^a-z0-9_]/gi, '_');
+    const fileName = `soma_ai_${cleanKey}_${String(activeSeed).slice(-4)}.png`;
+
+    canvasEl.toBlob(async (blob) => {
+        if (!blob) {
+            if (btn) { btn.disabled = false; btn.innerText = '⬇ Save'; }
+            showSomaToast('Could not save image');
+            return;
+        }
+        try {
+            const rec = {
+                id: `img_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                name: fileName,
+                type: 'image',
+                icon: '🖼️',
+                meta: 'Soma AI Image',
+                blob,
+                createdAt: Date.now()
+            };
+            await idbSaveMedia(rec);
+            const objUrl = getMediaObjectUrl(rec);
+
+            if (typeof somaFileSystem !== 'undefined' && somaFileSystem['my-space/pictures']) {
+                somaFileSystem['my-space/pictures'].items.unshift({
+                    idbId: rec.id,
+                    icon: '🖼️',
+                    name: fileName,
+                    type: 'image',
+                    content: objUrl,
+                    meta: 'Soma AI Image'
+                });
+                if (typeof commitFileSystem === 'function') commitFileSystem();
+                if (typeof renderSomaPhotosGallery === 'function') renderSomaPhotosGallery();
+                if (typeof currentActiveDirectoryKey !== 'undefined' && currentActiveDirectoryKey === 'my-space/pictures'
+                    && typeof openWindow === 'function' && !document.getElementById('system-window')?.classList.contains('hidden')) {
+                    openWindow('my-space/pictures');
+                }
+            }
+            if (btn) {
+                btn.innerText = '✓ Saved';
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerText = '⬇ Save';
+                }, 1800);
+            }
+            showSomaToast('🖼️ Saved to Photos', 4500, 'Open', () => { if (typeof openApp === 'function') openApp('app-pictures'); });
+        } catch (err) {
+            if (btn) { btn.disabled = false; btn.innerText = '⬇ Save'; }
+            showSomaToast('Could not save image');
+        }
+    }, 'image/png');
+}
+
+function saveSomaAiCanvasVideo(canvasEl, subject, btn, durationMs = 4000) {
+    if (!canvasEl || typeof MediaRecorder === 'undefined' || !canvasEl.captureStream) {
+        showSomaToast('Video save not supported in this browser');
+        return;
+    }
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Saving...';
+    }
+    showSomaToast('🎬 Recording 4s animation...', 2400);
+
+    try {
+        const stream = canvasEl.captureStream(30);
+        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+            ? 'video/webm;codecs=vp9'
+            : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '');
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        const chunks = [];
+
+        recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        recorder.onstop = async () => {
+            try {
+                const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+                const cleanKey = (subject?.key || 'animation').replace(/[^a-z0-9_]/gi, '_');
+                const fileName = `soma_ai_${cleanKey}_${Date.now().toString().slice(-4)}.webm`;
+                const rec = {
+                    id: `vid_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                    name: fileName,
+                    type: 'video',
+                    icon: '🎬',
+                    meta: 'Soma AI Animation',
+                    blob,
+                    createdAt: Date.now()
+                };
+                await idbSaveMedia(rec);
+                const objUrl = getMediaObjectUrl(rec);
+
+                if (typeof somaFileSystem !== 'undefined' && somaFileSystem['my-space/videos']) {
+                    somaFileSystem['my-space/videos'].items.unshift({
+                        idbId: rec.id,
+                        icon: '🎬',
+                        name: fileName,
+                        type: 'video',
+                        content: objUrl,
+                        meta: 'Soma AI Animation'
+                    });
+                    if (typeof commitFileSystem === 'function') commitFileSystem();
+                    if (typeof renderSomaVideoRecents === 'function') renderSomaVideoRecents();
+                    if (typeof currentActiveDirectoryKey !== 'undefined' && currentActiveDirectoryKey === 'my-space/videos'
+                        && typeof openWindow === 'function' && !document.getElementById('system-window')?.classList.contains('hidden')) {
+                        openWindow('my-space/videos');
+                    }
+                }
+                if (btn) {
+                    btn.innerText = '✓ Saved';
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.innerText = '⬇ Save';
+                    }, 1800);
+                }
+                showSomaToast('🎬 Saved to Videos', 4500, 'Open', () => { if (typeof openApp === 'function') openApp('app-video'); });
+            } catch (err) {
+                if (btn) { btn.disabled = false; btn.innerText = '⬇ Save'; }
+                showSomaToast('Could not save video');
+            }
+        };
+
+        recorder.start();
+        setTimeout(() => {
+            if (recorder.state === 'recording') recorder.stop();
+        }, durationMs);
+    } catch (err) {
+        if (btn) { btn.disabled = false; btn.innerText = '⬇ Save'; }
+        showSomaToast('Could not save video');
+    }
+}
+
+function renderChatImageWithLoader(bubble, subject, skipLoader = false, msgId = null) {
     if (!bubble) return;
+    let activeSeed = subject.seed;
+    if (!activeSeed) {
+        activeSeed = Math.floor(Math.random() * 1000000000) + 1;
+        updateStoredSomaMessageMeta(msgId, { ...subject, seed: activeSeed });
+    }
     const card = document.createElement('div');
     card.className = 'soma-media-card';
     card.innerHTML = `
         <div class="soma-media-loader">
             <div class="soma-loader-spinner"></div>
-            <span>Drawing ${subject.label} on 2D Canvas...</span>
+            <span>Drawing ${subject.label}...</span>
         </div>
     `;
     bubble.appendChild(card);
@@ -4637,198 +5423,370 @@ function renderChatImageWithLoader(bubble, subject, skipLoader = false) {
         c.className = 'soma-chat-canvas';
         card.appendChild(c);
 
-        drawStaticDiagramOnCanvas(c, subject.key);
+        drawDynamicDiagramOnCanvas(c, subject.key, activeSeed, subject.topic || subject.label);
 
         const footer = document.createElement('div');
         footer.className = 'soma-media-footer';
         footer.innerHTML = `<span>${subject.label}</span>`;
+
         const dlBtn = document.createElement('button');
         dlBtn.className = 'soma-media-action-btn';
-        dlBtn.innerText = '⬇ Save PNG';
-        dlBtn.onclick = () => {
-            const link = document.createElement('a');
-            link.download = `soma_${subject.key}.png`;
-            link.href = c.toDataURL('image/png');
-            link.click();
-        };
+        dlBtn.innerText = '⬇ Save';
+        dlBtn.onclick = () => saveSomaAiCanvasImage(c, subject, activeSeed, dlBtn);
+
         footer.appendChild(dlBtn);
         card.appendChild(footer);
 
         if (feed) feed.scrollTop = feed.scrollHeight;
-    }, skipLoader ? 0 : 1100);
+    }, skipLoader ? 0 : 800);
 }
 
-function drawStaticDiagramOnCanvas(c, key) {
-    const g = c.getContext('2d');
-    const w = c.width, h = c.height;
-    const cx = w / 2, cy = h / 2;
+function drawDynamicDiagramOnCanvas(c, key, seed = null, topicTitle = 'Soma Visual') {
+    _somaActiveRng = seed ? createSeededRng(seed) : Math.random;
+    try {
+        const g = c.getContext('2d');
+        const w = c.width, h = c.height;
 
-    if (key === 'pigeon' || key === 'bird') {
-        const sky = g.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#dbeafe');
-        sky.addColorStop(1, '#fef9c3');
+        const skyPalettes = [
+            ['#dbeafe', '#fef9c3'],
+            ['#ffe4e6', '#fde68a'],
+            ['#c7d2fe', '#a7f3d0'],
+            ['#1e1b4b', '#0f766e'],
+            ['#ffedd5', '#fbcfe8']
+        ];
+        const [skyTop, skyBot] = somaPick(skyPalettes);
+        const isNight = skyTop === '#1e1b4b';
+
+        const sky = g.createLinearGradient(0, 0, somaRand(0, w * 0.4), h);
+        sky.addColorStop(0, skyTop);
+        sky.addColorStop(1, skyBot);
         g.fillStyle = sky;
         g.fillRect(0, 0, w, h);
 
-        // Sun
-        g.fillStyle = '#fde047';
-        g.beginPath();
-        g.arc(w - 48, 42, 22, 0, Math.PI * 2);
-        g.fill();
+        if (key === 'topic') {
+            const palettes = [
+                ['#1e1b4b', '#4338ca', '#38bdf8'],
+                ['#0f172a', '#0f766e', '#5eead4'],
+                ['#3b0764', '#be185d', '#fbcfe8'],
+                ['#172554', '#1d4ed8', '#93c5fd'],
+                ['#1f2937', '#b45309', '#fde68a']
+            ];
+            const [bg1, bg2, acc] = somaPick(palettes);
+            const grad = g.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, bg1);
+            grad.addColorStop(1, bg2);
+            g.fillStyle = grad;
+            g.fillRect(0, 0, w, h);
+            for (let i = 0; i < 6; i++) {
+                g.fillStyle = 'rgba(255,255,255,0.08)';
+                g.beginPath();
+                g.arc(somaRand(20, w - 20), somaRand(20, h - 20), somaRand(18, 52), 0, Math.PI * 2);
+                g.fill();
+            }
+            g.fillStyle = acc;
+            g.fillRect(28, h - 68, 56, 4);
+            g.fillStyle = '#f8fafc';
+            g.font = 'bold 20px sans-serif';
+            const clean = String(topicTitle || 'Soma Visual').replace(/[^\w\s&.,\-']/g, '').trim() || 'Soma Visual';
+            g.fillText(clean.length > 22 ? clean.slice(0, 22) + '...' : clean, 28, h - 82);
+            g.fillStyle = 'rgba(248,250,252,0.75)';
+            g.font = '12px sans-serif';
+            g.fillText('Soma AI · Local Visual Card', 28, h - 42);
+            return;
+        }
 
-        // Branch
-        g.strokeStyle = '#78350f';
-        g.lineWidth = 7;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(40, cy + 52);
-        g.quadraticCurveTo(cx, cy + 36, w - 40, cy + 48);
-        g.stroke();
+        if (key === 'chart') {
+            g.fillStyle = '#0f172a';
+            g.fillRect(0, 0, w, h);
+            g.strokeStyle = 'rgba(255,255,255,0.12)';
+            for (let y = 45; y < h - 30; y += 36) {
+                g.beginPath(); g.moveTo(28, y); g.lineTo(w - 24, y); g.stroke();
+            }
+            const barCols = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#fb923c'];
+            const count = 6;
+            const bw = 32, gap = 18;
+            for (let i = 0; i < count; i++) {
+                const bh = somaRand(35, 130);
+                const x = 36 + i * (bw + gap);
+                g.fillStyle = barCols[i % barCols.length];
+                g.fillRect(x, h - 34 - bh, bw, bh);
+            }
+            g.fillStyle = '#f8fafc';
+            g.font = 'bold 12px sans-serif';
+            g.fillText(String(topicTitle || 'Data Overview'), 28, 26);
+            return;
+        }
 
-        // Leaves
-        g.fillStyle = '#22c55e';
-        g.beginPath();
-        g.ellipse(w - 65, cy + 34, 14, 7, -0.4, 0, Math.PI * 2);
-        g.fill();
+        if (key === 'clock') {
+            const cx = w / 2, cy = h / 2, r = 74;
+            g.fillStyle = '#0f172a';
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = '#1e293b';
+            g.strokeStyle = somaPick(['#38bdf8', '#a78bfa', '#34d399', '#fbbf24']);
+            g.lineWidth = 5;
+            g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.stroke();
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2;
+                g.strokeStyle = '#cbd5e1'; g.lineWidth = 2;
+                g.beginPath();
+                g.moveTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12));
+                g.lineTo(cx + Math.cos(a) * (r - 5), cy + Math.sin(a) * (r - 5));
+                g.stroke();
+            }
+            const hAng = somaRand(0, Math.PI * 2), mAng = somaRand(0, Math.PI * 2);
+            g.strokeStyle = '#f8fafc'; g.lineWidth = 4; g.lineCap = 'round';
+            g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(hAng) * 36, cy + Math.sin(hAng) * 36); g.stroke();
+            g.strokeStyle = '#38bdf8'; g.lineWidth = 2.5;
+            g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(mAng) * 52, cy + Math.sin(mAng) * 52); g.stroke();
+            g.fillStyle = '#f8fafc'; g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fill();
+            return;
+        }
 
-        const isPigeon = key === 'pigeon';
-        const bodyCol = isPigeon ? '#94a3b8' : '#38bdf8';
-        const wingCol = isPigeon ? '#64748b' : '#0ea5e9';
-        const bellyCol = isPigeon ? '#cbd5e1' : '#bae6fd';
-
-        // Legs
-        g.strokeStyle = '#f97316';
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(cx - 8, cy + 20); g.lineTo(cx - 10, cy + 44);
-        g.moveTo(cx + 8, cy + 20); g.lineTo(cx + 7, cy + 44);
-        g.stroke();
-
-        // Tail
-        g.fillStyle = wingCol;
-        g.beginPath();
-        g.moveTo(cx - 32, cy + 2);
-        g.lineTo(cx - 72, cy - 16);
-        g.lineTo(cx - 65, cy + 12);
-        g.closePath();
-        g.fill();
-
-        // Body
-        g.fillStyle = bodyCol;
-        g.beginPath();
-        g.ellipse(cx - 2, cy + 2, 38, 26, -0.1, 0, Math.PI * 2);
-        g.fill();
-
-        // Belly
-        g.fillStyle = bellyCol;
-        g.beginPath();
-        g.ellipse(cx + 4, cy + 10, 24, 14, 0, 0, Math.PI);
-        g.fill();
-
-        // Wing
-        g.fillStyle = wingCol;
-        g.beginPath();
-        g.ellipse(cx - 8, cy + 2, 24, 13, -0.22, 0, Math.PI * 2);
-        g.fill();
-
-        // Head
-        g.fillStyle = bodyCol;
-        g.beginPath();
-        g.arc(cx + 32, cy - 18, 18, 0, Math.PI * 2);
-        g.fill();
-
-        // Beak
-        g.fillStyle = '#f59e0b';
-        g.beginPath();
-        g.moveTo(cx + 48, cy - 21);
-        g.lineTo(cx + 66, cy - 16);
-        g.lineTo(cx + 48, cy - 11);
-        g.closePath();
-        g.fill();
-
-        // Eye
-        g.fillStyle = '#0f172a';
-        g.beginPath();
-        g.arc(cx + 38, cy - 22, 3.2, 0, Math.PI * 2);
-        g.fill();
-
-        // Label
-        g.fillStyle = '#334155';
-        g.font = 'bold 12px sans-serif';
-        g.fillText(isPigeon ? 'Pigeon (2D Diagram)' : 'Bird (2D Diagram)', 12, 22);
-        return;
-    }
-
-    if (key === 'solar') {
-        g.fillStyle = '#090d16';
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = '#facc15';
-        g.beginPath();
-        g.arc(cx, cy, 24, 0, Math.PI * 2);
-        g.fill();
-        const orbits = [
-            { r: 44, col: '#94a3b8', pr: 5, a: 0.4 },
-            { r: 68, col: '#38bdf8', pr: 8, a: 2.1 },
-            { r: 94, col: '#f97316', pr: 7, a: 4.2 }
-        ];
-        orbits.forEach(o => {
-            g.strokeStyle = 'rgba(255,255,255,0.16)';
-            g.lineWidth = 1;
+        if (key === 'heart') {
+            g.fillStyle = '#0f172a';
+            g.fillRect(0, 0, w, h);
+            g.strokeStyle = '#f43f5e';
+            g.lineWidth = 3;
             g.beginPath();
-            g.arc(cx, cy, o.r, 0, Math.PI * 2);
+            for (let x = 20; x < w - 20; x += 2) {
+                const rel = ((x - 20) % 90);
+                let y = h / 2 + 12;
+                if (rel > 32 && rel < 40) y -= (rel - 32) * 5;
+                else if (rel >= 40 && rel < 48) y -= 40 - (rel - 40) * 11;
+                else if (rel >= 48 && rel < 56) y += 48 - (rel - 48) * 6;
+                if (x === 20) g.moveTo(x, y); else g.lineTo(x, y);
+            }
             g.stroke();
-            g.fillStyle = o.col;
+            const hx = w / 2, hy = 62;
+            g.fillStyle = '#f43f5e';
             g.beginPath();
-            g.arc(cx + Math.cos(o.a) * o.r, cy + Math.sin(o.a) * o.r, o.pr, 0, Math.PI * 2);
+            g.moveTo(hx, hy + 18);
+            g.bezierCurveTo(hx - 28, hy - 2, hx - 28, hy - 28, hx, hy - 10);
+            g.bezierCurveTo(hx + 28, hy - 28, hx + 28, hy - 2, hx, hy + 18);
             g.fill();
-        });
-        g.fillStyle = '#e2e8f0';
-        g.font = 'bold 12px sans-serif';
-        g.fillText('Solar System (2D Diagram)', 12, 22);
-        return;
-    }
+            return;
+        }
 
-    if (key === 'house') {
-        g.fillStyle = '#e0f2fe';
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = '#86efac';
-        g.fillRect(0, cy + 50, w, h);
-        g.fillStyle = '#fef3c7';
-        g.fillRect(cx - 55, cy - 15, 110, 68);
-        g.fillStyle = '#ef4444';
-        g.beginPath();
-        g.moveTo(cx - 68, cy - 15);
-        g.lineTo(cx, cy - 68);
-        g.lineTo(cx + 68, cy - 15);
-        g.closePath();
-        g.fill();
-        g.fillStyle = '#92400e';
-        g.fillRect(cx - 14, cy + 16, 28, 37);
-        return;
-    }
+        if (key === 'solar') {
+            g.fillStyle = somaPick(['#090d16', '#0f172a', '#1e1b4b']);
+            g.fillRect(0, 0, w, h);
+            const cx = somaRand(w * 0.44, w * 0.56), cy = somaRand(h * 0.45, h * 0.55);
+            g.fillStyle = somaPick(['#facc15', '#fb923c', '#fde047']);
+            g.beginPath(); g.arc(cx, cy, somaRand(18, 24), 0, Math.PI * 2); g.fill();
+            const planetCols = ['#94a3b8', '#38bdf8', '#f97316', '#a78bfa', '#34d399', '#f472b6'];
+            const count = Math.floor(somaRand(3, 6));
+            for (let i = 0; i < count; i++) {
+                const r = 34 + i * 16;
+                const ang = somaRand(0, Math.PI * 2);
+                g.strokeStyle = 'rgba(255,255,255,0.16)';
+                g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+                g.fillStyle = somaPick(planetCols);
+                g.beginPath(); g.arc(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, somaRand(4, 9), 0, Math.PI * 2); g.fill();
+            }
+            return;
+        }
 
-    // Tree / Car fallback
-    g.fillStyle = '#f0fdf4';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#78350f';
-    g.fillRect(cx - 12, cy + 5, 24, 70);
-    g.fillStyle = '#22c55e';
-    g.beginPath();
-    g.arc(cx, cy - 15, 45, 0, Math.PI * 2);
-    g.fill();
+        // Sun/moon & clouds/stars for outdoor scenes
+        const sunX = somaRand(w * 0.16, w * 0.84);
+        const sunY = somaRand(34, 70);
+        const sunR = somaRand(16, 26);
+        g.fillStyle = isNight ? '#fef9c3' : somaPick(['#fde047', '#fbbf24', '#fb923c']);
+        g.beginPath(); g.arc(sunX, sunY, sunR, 0, Math.PI * 2); g.fill();
+
+        if (isNight) {
+            g.fillStyle = 'rgba(255,255,255,0.85)';
+            for (let i = 0; i < 18; i++) {
+                g.beginPath(); g.arc(somaRand(10, w - 10), somaRand(10, h * 0.6), somaRand(1, 2.4), 0, Math.PI * 2); g.fill();
+            }
+        } else {
+            g.fillStyle = 'rgba(255,255,255,0.72)';
+            const cloudCount = Math.floor(somaRand(2, 4));
+            for (let i = 0; i < cloudCount; i++) {
+                const cx = somaRand(30, w - 40), cy = somaRand(30, 84), r = somaRand(10, 16);
+                g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.arc(cx + r, cy - 3, r * 1.1, 0, Math.PI * 2); g.arc(cx + r * 2, cy, r * 0.9, 0, Math.PI * 2); g.fill();
+            }
+        }
+
+        if (key === 'ocean') {
+            for (let layer = 0; layer < 4; layer++) {
+                g.fillStyle = ['#0284c7', '#0369a1', '#0ea5e9', '#38bdf8'][layer];
+                const baseY = 115 + layer * 26;
+                g.beginPath(); g.moveTo(0, h);
+                for (let x = 0; x <= w; x += 12) {
+                    g.lineTo(x, baseY + Math.sin(x * 0.045 + layer * 1.4) * 9);
+                }
+                g.lineTo(w, h); g.closePath(); g.fill();
+            }
+            return;
+        }
+
+        if (key === 'landscape') {
+            const cols = isNight ? ['#334155', '#1e293b', '#0f172a'] : ['#64748b', '#4ade80', '#16a34a'];
+            for (let layer = 0; layer < 3; layer++) {
+                g.fillStyle = cols[layer];
+                const baseY = 122 + layer * 26;
+                g.beginPath(); g.moveTo(0, h);
+                g.lineTo(w * 0.25, baseY - somaRand(18, 42));
+                g.lineTo(w * 0.55, baseY - somaRand(8, 26));
+                g.lineTo(w * 0.82, baseY - somaRand(20, 48));
+                g.lineTo(w, baseY);
+                g.lineTo(w, h); g.closePath(); g.fill();
+            }
+            return;
+        }
+
+        if (key === 'city') {
+            g.fillStyle = isNight ? '#0f172a' : '#334155';
+            for (let x = 14; x < w - 10; x += 44) {
+                const bw = somaRand(28, 38), bh = somaRand(52, 128);
+                g.fillStyle = isNight ? '#1e293b' : '#475569';
+                g.fillRect(x, h - bh, bw, bh);
+                g.fillStyle = '#fde047';
+                for (let wy = h - bh + 10; wy < h - 14; wy += 16) {
+                    for (let wx = x + 6; wx < x + bw - 8; wx += 11) {
+                        if (somaRand(0, 1) > 0.35) g.fillRect(wx, wy, 5, 7);
+                    }
+                }
+            }
+            return;
+        }
+
+        if (key === 'rain') {
+            g.fillStyle = '#334155';
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = '#64748b';
+            for (let i = 0; i < 4; i++) {
+                const cx = 48 + i * 76, cy = 48 + (i % 2) * 10;
+                g.beginPath(); g.arc(cx, cy, 22, 0, Math.PI * 2); g.arc(cx + 22, cy - 6, 26, 0, Math.PI * 2); g.arc(cx + 46, cy, 20, 0, Math.PI * 2); g.fill();
+            }
+            g.strokeStyle = 'rgba(125,211,252,0.8)'; g.lineWidth = 2;
+            for (let i = 0; i < 34; i++) {
+                const rx = somaRand(10, w - 10), ry = somaRand(74, h - 16);
+                g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 6, ry + 16); g.stroke();
+            }
+            return;
+        }
+
+        if (key === 'pigeon' || key === 'bird') {
+            const bx = somaRand(w * 0.34, w * 0.66);
+            const by = somaRand(h * 0.45, h * 0.6);
+            const scale = somaRand(0.82, 1.2);
+            const flip = somaRand(0, 1) > 0.5 ? -1 : 1;
+
+            const palettes = key === 'pigeon'
+                ? [['#94a3b8', '#475569', '#e2e8f0'], ['#64748b', '#334155', '#cbd5e1'], ['#a8a29e', '#57534e', '#f5f5f4']]
+                : [['#38bdf8', '#0284c7', '#bae6fd'], ['#f472b6', '#be185d', '#fce7f3'], ['#34d399', '#059669', '#d1fae5'], ['#a78bfa', '#6d28d9', '#ede9fe'], ['#fb923c', '#c2410c', '#ffedd5']];
+            const [bodyCol, wingCol, bellyCol] = somaPick(palettes);
+
+            const branchY = by + 44 * scale;
+            g.strokeStyle = somaPick(['#78350f', '#57534e', '#713f12']);
+            g.lineWidth = somaRand(5, 8);
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(0, branchY + somaRand(-8, 12));
+            g.quadraticCurveTo(w / 2, branchY + somaRand(-14, 6), w, branchY + somaRand(-8, 12));
+            g.stroke();
+
+            g.fillStyle = somaPick(['#22c55e', '#10b981', '#84cc16']);
+            for (let i = 0; i < 3; i++) {
+                g.beginPath();
+                g.ellipse(somaRand(35, w - 35), branchY - somaRand(6, 14), somaRand(10, 16), somaRand(5, 8), somaRand(-0.8, 0.8), 0, Math.PI * 2);
+                g.fill();
+            }
+
+            g.save();
+            g.translate(bx, by);
+            g.scale(flip * scale, scale);
+            g.strokeStyle = '#f97316'; g.lineWidth = 3;
+            g.beginPath(); g.moveTo(-8, 20); g.lineTo(-10, 44); g.moveTo(8, 20); g.lineTo(7, 44); g.stroke();
+            g.fillStyle = wingCol;
+            g.beginPath(); g.moveTo(-30, 2); g.lineTo(-70, somaRand(-24, -8)); g.lineTo(-62, somaRand(8, 18)); g.closePath(); g.fill();
+            g.fillStyle = bodyCol;
+            g.beginPath(); g.ellipse(0, 2, somaRand(34, 42), somaRand(22, 28), -0.08, 0, Math.PI * 2); g.fill();
+            g.fillStyle = bellyCol;
+            g.beginPath(); g.ellipse(4, 10, 24, 14, 0, 0, Math.PI); g.fill();
+            g.fillStyle = wingCol;
+            g.beginPath(); g.ellipse(-8, 1, somaRand(20, 27), somaRand(11, 15), somaRand(-0.35, -0.1), 0, Math.PI * 2); g.fill();
+            g.fillStyle = bodyCol;
+            g.beginPath(); g.arc(32, -18, somaRand(15, 20), 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#f59e0b';
+            g.beginPath(); g.moveTo(47, -21); g.lineTo(somaRand(62, 70), -16); g.lineTo(47, -11); g.closePath(); g.fill();
+            g.fillStyle = '#0f172a';
+            g.beginPath(); g.arc(38, -22, 3.2, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#fff';
+            g.beginPath(); g.arc(39.2, -23.2, 1.1, 0, Math.PI * 2); g.fill();
+            g.restore();
+            return;
+        }
+
+        if (key === 'house') {
+            const groundY = somaRand(h * 0.66, h * 0.78);
+            g.fillStyle = somaPick(['#86efac', '#4ade80', '#a3e635']);
+            g.fillRect(0, groundY, w, h - groundY);
+            const hx = somaRand(w * 0.3, w * 0.7);
+            const hw = somaRand(82, 126);
+            const hh = somaRand(52, 76);
+            g.fillStyle = somaPick(['#fef3c7', '#fce7f3', '#e0e7ff', '#f1f5f9']);
+            g.fillRect(hx - hw / 2, groundY - hh, hw, hh);
+            g.fillStyle = somaPick(['#ef4444', '#7c3aed', '#0284c7', '#ea580c']);
+            g.beginPath(); g.moveTo(hx - hw / 2 - 12, groundY - hh); g.lineTo(hx, groundY - hh - somaRand(34, 52)); g.lineTo(hx + hw / 2 + 12, groundY - hh); g.closePath(); g.fill();
+            g.fillStyle = '#92400e';
+            g.fillRect(hx - 12, groundY - 34, 24, 34);
+            return;
+        }
+
+        // Tree
+        const groundY = h * 0.76;
+        g.fillStyle = somaPick(['#86efac', '#4ade80', '#a3e635']);
+        g.fillRect(0, groundY, w, h - groundY);
+        const tx = somaRand(w * 0.3, w * 0.7);
+        const trunkH = somaRand(55, 85);
+        g.fillStyle = somaPick(['#78350f', '#713f12', '#57534e']);
+        g.fillRect(tx - 10, groundY - trunkH, 20, trunkH);
+        const foliageCol = somaPick(['#22c55e', '#10b981', '#f472b6', '#fb923c', '#84cc16']);
+        for (let i = 0; i < 4; i++) {
+            g.fillStyle = foliageCol;
+            g.beginPath();
+            g.arc(tx + somaRand(-26, 26), groundY - trunkH + somaRand(-18, 10), somaRand(22, 34), 0, Math.PI * 2);
+            g.fill();
+        }
+    } finally {
+        _somaActiveRng = Math.random;
+    }
 }
 
 // ===================================================
-// 🎬 2D CANVAS VIDEO / GIF ANIMATION WITH LOADING SCREEN
+// 🎬 TOPIC-MATCHED 2D ANIMATIONS (CFG-LOCKED, TEXT-ONLY REMIX)
 // ===================================================
-function renderChatVideoWithLoader(bubble, subject, skipLoader = false) {
+function makeDynamicVideoConfig(key) {
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const rand = (min, max) => min + Math.random() * (max - min);
+    return {
+        key,
+        skyTop: pick(['#93c5fd', '#c7d2fe', '#fed7aa', '#fbcfe8', '#0f172a']),
+        skyBot: pick(['#fef3c7', '#e0f2fe', '#fde68a', '#ddd6fe', '#1e293b']),
+        actorCol: pick(['#0ea5e9', '#ec4899', '#10b981', '#f97316', '#8b5cf6', '#38bdf8']),
+        accentCol: pick(['#38bdf8', '#f472b6', '#34d399', '#fb923c', '#a78bfa']),
+        speed: rand(0.85, 1.75),
+        count: Math.floor(rand(3, 6)),
+        yOffset: rand(-18, 18),
+        size: rand(0.85, 1.18)
+    };
+}
+
+function renderChatVideoWithLoader(bubble, subject, skipLoader = false, msgId = null) {
     if (!bubble) return;
+    let lockedCfg = subject.cfg ? { ...subject.cfg } : null;
+    if (!lockedCfg) {
+        lockedCfg = makeDynamicVideoConfig(subject.key);
+        updateStoredSomaMessageMeta(msgId, { ...subject, cfg: lockedCfg });
+    }
     const card = document.createElement('div');
     card.className = 'soma-media-card';
     card.innerHTML = `
         <div class="soma-media-loader">
             <div class="soma-loader-spinner"></div>
-            <span>Preparing 2D Animation (${subject.label})...</span>
+            <span>Preparing 2D animation (${subject.label})...</span>
         </div>
     `;
     bubble.appendChild(card);
@@ -4849,8 +5807,8 @@ function renderChatVideoWithLoader(bubble, subject, skipLoader = false) {
 
         function animateFrame() {
             if (playing && document.body.contains(c)) {
-                t += 0.04;
-                drawAnimated2DFrame(c, subject.key, t);
+                t += 0.035 * lockedCfg.speed;
+                drawDynamicAnimatedFrame(c, lockedCfg, t, subject.topic || subject.label);
             }
             if (document.body.contains(c)) {
                 requestAnimationFrame(animateFrame);
@@ -4860,7 +5818,23 @@ function renderChatVideoWithLoader(bubble, subject, skipLoader = false) {
 
         const footer = document.createElement('div');
         footer.className = 'soma-media-footer';
-        footer.innerHTML = `<span>🎬 2D Loop · ${subject.label}</span>`;
+        footer.innerHTML = `<span>🎬 ${subject.label}</span>`;
+
+        const btnWrap = document.createElement('div');
+        btnWrap.style.display = 'flex';
+        btnWrap.style.gap = '6px';
+
+        const saveVidBtn = document.createElement('button');
+        saveVidBtn.className = 'soma-media-action-btn';
+        saveVidBtn.innerText = '⬇ Save';
+        saveVidBtn.onclick = () => {
+            if (!playing) {
+                playing = true;
+                toggleBtn.innerText = '⏸ Pause';
+            }
+            saveSomaAiCanvasVideo(c, subject, saveVidBtn);
+        };
+
         const toggleBtn = document.createElement('button');
         toggleBtn.className = 'soma-media-action-btn';
         toggleBtn.innerText = '⏸ Pause';
@@ -4868,88 +5842,175 @@ function renderChatVideoWithLoader(bubble, subject, skipLoader = false) {
             playing = !playing;
             toggleBtn.innerText = playing ? '⏸ Pause' : '▶ Play';
         };
-        footer.appendChild(toggleBtn);
+
+        btnWrap.appendChild(saveVidBtn);
+        btnWrap.appendChild(toggleBtn);
+        footer.appendChild(btnWrap);
         card.appendChild(footer);
 
         if (feed) feed.scrollTop = feed.scrollHeight;
-    }, skipLoader ? 0 : 1100);
+    }, skipLoader ? 0 : 800);
 }
 
-function drawAnimated2DFrame(c, key, t) {
+function drawDynamicAnimatedFrame(c, cfg, t, topicTitle = 'Soma Motion') {
     const g = c.getContext('2d');
     const w = c.width, h = c.height;
 
-    if (key === 'solar') {
+    if (cfg.key === 'solar') {
         g.fillStyle = '#090d16';
         g.fillRect(0, 0, w, h);
         const cx = w / 2, cy = h / 2;
         g.fillStyle = '#facc15';
-        g.beginPath();
-        g.arc(cx, cy, 20, 0, Math.PI * 2);
-        g.fill();
-        [{ r: 42, col: '#94a3b8', pr: 5, spd: 1.5 }, { r: 68, col: '#38bdf8', pr: 8, spd: 1.0 }, { r: 92, col: '#f97316', pr: 6, spd: 0.65 }]
-            .forEach(o => {
-                g.strokeStyle = 'rgba(255,255,255,0.14)';
-                g.beginPath(); g.arc(cx, cy, o.r, 0, Math.PI * 2); g.stroke();
-                g.fillStyle = o.col;
-                g.beginPath();
-                g.arc(cx + Math.cos(t * o.spd) * o.r, cy + Math.sin(t * o.spd) * o.r, o.pr, 0, Math.PI * 2);
-                g.fill();
-            });
+        g.beginPath(); g.arc(cx, cy, 18 * cfg.size, 0, Math.PI * 2); g.fill();
+        for (let i = 0; i < cfg.count; i++) {
+            const r = 36 + i * 19;
+            const spd = (1.5 - i * 0.22);
+            g.strokeStyle = 'rgba(255,255,255,0.14)';
+            g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+            g.fillStyle = i % 2 === 0 ? cfg.actorCol : cfg.accentCol;
+            g.beginPath(); g.arc(cx + Math.cos(t * spd + i) * r, cy + Math.sin(t * spd + i) * r, (5 + (i % 3) * 2) * cfg.size, 0, Math.PI * 2); g.fill();
+        }
         return;
     }
 
-    if (key === 'car') {
-        g.fillStyle = '#bae6fd';
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = '#475569';
-        g.fillRect(0, h - 55, w, 55);
-        const x = ((t * 55) % (w + 110)) - 90;
+    if (cfg.key === 'ocean') {
+        const sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, cfg.skyTop); sky.addColorStop(1, cfg.skyBot);
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        for (let layer = 0; layer < 4; layer++) {
+            g.fillStyle = ['#0284c7', '#0369a1', '#0ea5e9', '#38bdf8'][layer];
+            const baseY = 104 + layer * 26;
+            g.beginPath(); g.moveTo(0, h);
+            for (let x = 0; x <= w; x += 12) {
+                g.lineTo(x, baseY + Math.sin(x * 0.045 + t * (1.4 + layer * 0.25) + layer) * 9);
+            }
+            g.lineTo(w, h); g.closePath(); g.fill();
+        }
+        return;
+    }
+
+    if (cfg.key === 'rain') {
+        g.fillStyle = '#1e293b'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#64748b';
+        for (let i = 0; i < 4; i++) {
+            const cx = 42 + i * 78, cy = 44 + (i % 2) * 8;
+            g.beginPath(); g.arc(cx, cy, 20, 0, Math.PI * 2); g.arc(cx + 22, cy - 5, 24, 0, Math.PI * 2); g.arc(cx + 44, cy, 18, 0, Math.PI * 2); g.fill();
+        }
+        g.strokeStyle = 'rgba(125,211,252,0.85)'; g.lineWidth = 2;
+        for (let i = 0; i < 28; i++) {
+            const rx = (i * 29 + 12) % w;
+            const ry = ((t * 140 + i * 37) % (h - 60)) + 56;
+            g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 5, ry + 14); g.stroke();
+        }
+        return;
+    }
+
+    if (cfg.key === 'heart') {
+        g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+        const pulse = 1 + Math.sin(t * 5) * 0.14;
+        g.save(); g.translate(w / 2, h / 2 - 18); g.scale(pulse, pulse);
+        g.fillStyle = '#f43f5e';
+        g.beginPath();
+        g.moveTo(0, 22);
+        g.bezierCurveTo(-32, -4, -32, -32, 0, -12);
+        g.bezierCurveTo(32, -32, 32, -4, 0, 22);
+        g.fill(); g.restore();
+        g.strokeStyle = '#fb7185'; g.lineWidth = 2.5;
+        g.beginPath();
+        for (let x = 20; x < w - 20; x += 3) {
+            const phase = (x * 0.08 - t * 4);
+            g.lineTo(x, h - 42 + Math.sin(phase) * (Math.abs(Math.sin(phase * 0.5)) > 0.85 ? 18 : 3));
+        }
+        g.stroke();
+        return;
+    }
+
+    if (cfg.key === 'clock') {
+        g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+        const cx = w / 2, cy = h / 2, r = 70;
+        g.fillStyle = '#1e293b'; g.strokeStyle = cfg.actorCol; g.lineWidth = 5;
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.strokeStyle = '#f8fafc'; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t * 0.2 - Math.PI / 2) * 34, cy + Math.sin(t * 0.2 - Math.PI / 2) * 34); g.stroke();
+        g.strokeStyle = cfg.accentCol; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t * 1.4 - Math.PI / 2) * 52, cy + Math.sin(t * 1.4 - Math.PI / 2) * 52); g.stroke();
+        g.fillStyle = '#f8fafc'; g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fill();
+        return;
+    }
+
+    if (cfg.key === 'chart') {
+        g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+        const cols = [cfg.actorCol, cfg.accentCol, '#34d399', '#fbbf24', '#f472b6'];
+        for (let i = 0; i < 5; i++) {
+            const bh = 45 + Math.abs(Math.sin(t * 1.3 + i * 0.9)) * 95;
+            g.fillStyle = cols[i];
+            g.fillRect(46 + i * 54, h - 30 - bh, 34, bh);
+        }
+        return;
+    }
+
+    if (cfg.key === 'car') {
+        const sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, cfg.skyTop); sky.addColorStop(1, cfg.skyBot);
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#475569'; g.fillRect(0, h - 55, w, 55);
+        g.fillStyle = 'rgba(255,255,255,0.55)';
+        const dashX = -((t * 70) % 48);
+        for (let x = dashX; x < w; x += 48) g.fillRect(x, h - 29, 24, 4);
+        const x = ((t * 58) % (w + 110)) - 90;
         const y = h - 85;
-        g.fillStyle = '#ef4444';
-        g.fillRect(x, y, 80, 26);
-        g.fillRect(x + 14, y - 18, 48, 20);
+        g.fillStyle = cfg.actorCol;
+        g.fillRect(x, y, 80 * cfg.size, 26);
+        g.fillRect(x + 14, y - 18, 48 * cfg.size, 20);
         g.fillStyle = '#0f172a';
         g.beginPath(); g.arc(x + 18, y + 28, 10, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(x + 62, y + 28, 10, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x + 62 * cfg.size, y + 28, 10, 0, Math.PI * 2); g.fill();
         return;
     }
 
-    // Default: Flying Bird / Pigeon 2D Animation
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#93c5fd');
-    sky.addColorStop(1, '#fef3c7');
-    g.fillStyle = sky;
+    if (cfg.key === 'pigeon' || cfg.key === 'bird') {
+        const sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, cfg.skyTop); sky.addColorStop(1, cfg.skyBot);
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < Math.max(1, cfg.count - 1); i++) {
+            const bx = ((t * (42 + i * 11) + i * 95) % (w + 110)) - 55;
+            const by = (h / 2 + cfg.yOffset + (i - 1) * 32) + Math.sin(t * 2.5 + i) * 14;
+            const flap = Math.sin(t * 9 + i * 1.4) * 16;
+            const sc = cfg.size * (i === 0 ? 1 : 0.72);
+            g.save(); g.translate(bx, by); g.scale(sc, sc);
+            g.fillStyle = cfg.key === 'pigeon' ? '#94a3b8' : cfg.actorCol;
+            g.beginPath(); g.ellipse(0, 0, 22, 13, 0, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(20, -8, 10, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#f59e0b';
+            g.beginPath(); g.moveTo(29, -10); g.lineTo(40, -7); g.lineTo(29, -4); g.closePath(); g.fill();
+            g.fillStyle = cfg.key === 'pigeon' ? '#64748b' : cfg.accentCol;
+            g.beginPath(); g.moveTo(-6, -2); g.quadraticCurveTo(-12, -26 + flap, 10, -2); g.fill();
+            g.restore();
+        }
+        return;
+    }
+
+    // Default: clean kinetic topic motion card (never a random bird!)
+    const grad = g.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e1b4b');
+    g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
-
-    // Moving clouds
-    g.fillStyle = 'rgba(255,255,255,0.8)';
-    const cloudX = w - ((t * 20) % (w + 120));
-    g.beginPath(); g.arc(cloudX, 42, 18, 0, Math.PI * 2); g.arc(cloudX + 18, 38, 22, 0, Math.PI * 2); g.arc(cloudX + 38, 42, 16, 0, Math.PI * 2); g.fill();
-
-    // Bird position & wing flap
-    const bx = ((t * 48) % (w + 100)) - 50;
-    const by = h / 2 + Math.sin(t * 2.5) * 14;
-    const flap = Math.sin(t * 9) * 18;
-    const isPigeon = key === 'pigeon';
-
-    // Body
-    g.fillStyle = isPigeon ? '#94a3b8' : '#0ea5e9';
-    g.beginPath();
-    g.ellipse(bx, by, 22, 13, 0, 0, Math.PI * 2);
-    g.fill();
-
-    // Head + Beak
-    g.beginPath(); g.arc(bx + 20, by - 8, 10, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f59e0b';
-    g.beginPath(); g.moveTo(bx + 29, by - 10); g.lineTo(bx + 40, by - 7); g.lineTo(bx + 29, by - 4); g.closePath(); g.fill();
-
-    // Flapping Wing
-    g.fillStyle = isPigeon ? '#64748b' : '#38bdf8';
-    g.beginPath();
-    g.moveTo(bx - 6, by - 2);
-    g.quadraticCurveTo(bx - 12, by - 26 + flap, bx + 10, by - 2);
-    g.fill();
+    for (let i = 0; i < cfg.count; i++) {
+        const ox = w / 2 + Math.cos(t * (0.7 + i * 0.2) + i * 1.8) * (75 + i * 14);
+        const oy = h / 2 + Math.sin(t * (0.8 + i * 0.15) + i * 1.2) * (42 + i * 8);
+        g.fillStyle = i % 2 === 0 ? cfg.actorCol + '44' : cfg.accentCol + '44';
+        g.beginPath(); g.arc(ox, oy, 26 * cfg.size, 0, Math.PI * 2); g.fill();
+    }
+    const clean = String(topicTitle || 'Soma Motion').replace(/[^\w\s&.,\-']/g, '').trim() || 'Soma Motion';
+    g.fillStyle = '#f8fafc';
+    g.font = 'bold 20px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(clean.length > 22 ? clean.slice(0, 22) + '...' : clean, w / 2, h / 2 + 4);
+    g.fillStyle = 'rgba(248,250,252,0.7)';
+    g.font = '12px sans-serif';
+    g.fillText('Soma AI · 2D Motion Card', w / 2, h / 2 + 26);
+    g.textAlign = 'left';
 }
 
 // ===================================================
@@ -4968,7 +6029,7 @@ function appendChatFileCard(bubble, fileName, contentText) {
     const dlBtn = document.createElement('button');
     dlBtn.className = 'soma-media-action-btn';
     dlBtn.style.alignSelf = 'flex-start';
-    dlBtn.innerText = '⬇ Download File';
+    dlBtn.innerText = '⬇ Download';
     dlBtn.onclick = () => {
         const blob = new Blob([contentText], { type: 'text/plain' });
         const link = document.createElement('a');
@@ -4976,7 +6037,22 @@ function appendChatFileCard(bubble, fileName, contentText) {
         link.href = URL.createObjectURL(blob);
         link.click();
     };
-    card.appendChild(dlBtn);
+    const btnRow = document.createElement('div');
+    btnRow.style.display = 'flex';
+    btnRow.style.gap = '6px';
+    btnRow.appendChild(dlBtn);
+
+    const openBtn = document.createElement('button');
+    openBtn.className = 'soma-media-action-btn';
+    openBtn.style.background = '#6c5ce7';
+    openBtn.innerText = '📝 Open in Notepad';
+    openBtn.onclick = () => {
+        if (typeof openNoteInNotepad === 'function') {
+            openNoteInNotepad(fileName, 'my-space/documents');
+        }
+    };
+    btnRow.appendChild(openBtn);
+    card.appendChild(btnRow);
     bubble.appendChild(card);
 }
 
@@ -5089,65 +6165,186 @@ function clearSomaStorage() {
         location.reload();
     }
 }
-/* --- 🌐 SOMA CUSTOM BROWSER CONTROLLER --- */
+/* --- 🌐 SOMA CUSTOM BROWSER & SEARCH ENGINE (AI OVERVIEW + 4-5 LINKS) --- */
+let lastSomaOverviewText = '';
 
 function goSomaHome() {
     const homeView = document.getElementById('soma-browser-home');
+    const searchView = document.getElementById('soma-search-results');
     const iframeView = document.getElementById('soma-iframe');
     const urlBar = document.getElementById('browser-url-bar');
 
     if (homeView) homeView.classList.remove('hidden');
+    if (searchView) searchView.classList.add('hidden');
     if (iframeView) {
         iframeView.classList.add('hidden');
         iframeView.src = 'about:blank';
     }
-    if (urlBar) urlBar.value = 'soma://home';
+    if (urlBar) urlBar.value = 'soma.com';
+    if (typeof toggleBrowserClearBtn === 'function') toggleBrowserClearBtn();
 }
 
 function executeHomeSearch() {
     const searchInput = document.getElementById('soma-home-search-input');
-    if (!searchInput) return;
+    if (!searchInput || !searchInput.value.trim()) return;
+    loadWebPage(searchInput.value.trim());
+}
 
-    const query = searchInput.value.trim();
-    if (query) {
-        loadWebPage(query);
-    }
+function executeResultsSearch() {
+    const resInput = document.getElementById('soma-results-search-input');
+    if (!resInput || !resInput.value.trim()) return;
+    loadWebPage(resInput.value.trim());
 }
 
 function navigateSomaBrowser() {
     const urlBar = document.getElementById('browser-url-bar');
     if (!urlBar) return;
-
-    const query = urlBar.value.trim();
-    if (query === 'soma://home' || query === '') {
+    let query = urlBar.value.trim();
+    if (!query || query === 'soma://home' || query === 'soma.com' || query === 'soma.com/') {
         goSomaHome();
-    } else {
-        loadWebPage(query);
+        return;
     }
+    if (query.toLowerCase().startsWith('soma.com/')) {
+        query = decodeURIComponent(query.slice(9).replace(/\+/g, ' ')).trim();
+    }
+    if (!query) goSomaHome();
+    else loadWebPage(query);
 }
 
 function loadWebPage(query) {
     const homeView = document.getElementById('soma-browser-home');
+    const searchView = document.getElementById('soma-search-results');
     const iframeView = document.getElementById('soma-iframe');
     const urlBar = document.getElementById('browser-url-bar');
 
-    let targetUrl = '';
+    const isDirectUrl = /^https?:\/\//i.test(query) || (query.includes('.') && !query.includes(' '));
 
-    if (query.startsWith('http://') || query.startsWith('https://')) {
-        targetUrl = query;
-    } else if (query.includes('.') && !query.includes(' ')) {
-        targetUrl = 'https://' + query;
-    } else {
-        // Embed-safe search engine fallback (Wikipedia Knowledge Engine)
-        targetUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(query)}`;
+    if (isDirectUrl) {
+        const targetUrl = /^https?:\/\//i.test(query) ? query : 'https://' + query;
+        if (urlBar) urlBar.value = targetUrl;
+        if (typeof toggleBrowserClearBtn === 'function') toggleBrowserClearBtn();
+        if (homeView) homeView.classList.add('hidden');
+        if (searchView) searchView.classList.add('hidden');
+        if (iframeView) {
+            iframeView.classList.remove('hidden');
+            iframeView.src = targetUrl;
+        }
+        return;
     }
 
-    if (urlBar) urlBar.value = targetUrl;
-
+    // Text Search -> Original Soma Search with AI Overview + 4-5 links
+    const slug = encodeURIComponent(query).replace(/%20/g, '+');
+    if (urlBar) urlBar.value = `soma.com/${slug}`;
+    const resInput = document.getElementById('soma-results-search-input');
+    if (resInput) resInput.value = query;
+    if (typeof toggleBrowserClearBtn === 'function') toggleBrowserClearBtn();
     if (homeView) homeView.classList.add('hidden');
-    if (iframeView) {
-        iframeView.classList.remove('hidden');
-        iframeView.src = targetUrl;
+    if (iframeView) iframeView.classList.add('hidden');
+    if (searchView) searchView.classList.remove('hidden');
+    performSomaSearch(query);
+}
+
+function filterSomaSearchView(mode) {
+    document.getElementById('sr-tab-all')?.classList.toggle('active', mode === 'all');
+    document.getElementById('sr-tab-overview')?.classList.toggle('active', mode === 'overview');
+    document.getElementById('sr-tab-links')?.classList.toggle('active', mode === 'links');
+
+    const ov = document.getElementById('soma-ai-overview-card');
+    const list = document.getElementById('soma-search-links-list');
+    if (ov) ov.style.display = (mode === 'links') ? 'none' : 'block';
+    if (list) list.style.display = (mode === 'overview') ? 'none' : 'flex';
+}
+
+function speakSomaOverview() {
+    if (!lastSomaOverviewText || !('speechSynthesis' in window)) return;
+    try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(lastSomaOverviewText);
+        window.speechSynthesis.speak(utter);
+    } catch (e) {}
+}
+
+async function performSomaSearch(query) {
+    const queryPill = document.getElementById('soma-search-query-pill');
+    const ovText = document.getElementById('soma-overview-text');
+    const linksList = document.getElementById('soma-search-links-list');
+    if (queryPill) queryPill.innerText = `Results for "${query}"`;
+    if (ovText) ovText.innerText = `Generating Soma AI Overview for "${query}"...`;
+    if (linksList) linksList.innerHTML = '';
+    filterSomaSearchView('all');
+
+    let results = [];
+    let overview = '';
+
+    // Built-in instant match for Soma OS queries
+    if (query.toLowerCase().includes('soma os')) {
+        overview = 'Soma OS is a lightweight web-based desktop operating system built with HTML, CSS, and JavaScript. It runs directly in your browser with local persistence via localStorage and IndexedDB, featuring window management, Soma AI, Camera, Photos, Video Player, Audio Studio, Notepad, Paint, Calendar, and more.';
+        results = [
+            { title: 'SomaOS on GitHub', url: 'https://github.com/Mohith933/SomaOS', domain: 'github.com/Mohith933/SomaOS', snippet: 'Source code, README, and latest updates for the Soma OS web-based desktop project.' },
+            { title: 'Wikipedia: Operating System', url: 'https://en.m.wikipedia.org/wiki/Operating_system', domain: 'en.m.wikipedia.org', snippet: 'Overview of how operating systems manage software, files, and hardware resources.' },
+            { title: 'MDN Web Docs: IndexedDB API', url: 'https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API', domain: 'developer.mozilla.org', snippet: 'How browsers store photos, videos, and audio locally without a backend server.' },
+            { title: 'MDN Web Docs: MediaRecorder', url: 'https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder', domain: 'developer.mozilla.org', snippet: 'Browser API used by Soma Camera and Audio Studio to record video and audio locally.' }
+        ];
+    } else {
+        try {
+            const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&utf8=&format=json&origin=*&srsearch=${encodeURIComponent(query)}`;
+            const resp = await fetch(apiUrl);
+            const data = await resp.json();
+            const hits = (data?.query?.search || []).slice(0, 5);
+
+            results = hits.map(h => {
+                const cleanSnippet = (h.snippet || '').replace(/<[^>]*>/g, '');
+                const pageUrl = `https://en.m.wikipedia.org/wiki/${encodeURIComponent(h.title.replace(/ /g, '_'))}`;
+                return {
+                    title: h.title,
+                    url: pageUrl,
+                    domain: 'en.m.wikipedia.org',
+                    snippet: cleanSnippet + '...'
+                };
+            });
+
+            if (hits.length > 0) {
+                const sumResp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hits[0].title.replace(/ /g, '_'))}`);
+                if (sumResp.ok) {
+                    const sumData = await sumResp.json();
+                    overview = sumData.extract || '';
+                }
+            }
+        } catch (err) {
+            overview = '';
+        }
+
+        if (!overview) {
+            overview = `Here are quick web links for "${query}". You can open any result inside Soma Browser or launch it in a new browser tab.`;
+        }
+        if (results.length === 0) {
+            results = [
+                { title: `Search Wikipedia for "${query}"`, url: `https://en.m.wikipedia.org/w/index.php?search=${encodeURIComponent(query)}`, domain: 'en.m.wikipedia.org', snippet: 'Browse encyclopedia articles and summaries matching your search.' },
+                { title: `Search DuckDuckGo for "${query}"`, url: `https://duckduckgo.com/?q=${encodeURIComponent(query)}`, domain: 'duckduckgo.com', snippet: 'Privacy-focused web search results (opens in a new tab).' },
+                { title: `Search GitHub for "${query}"`, url: `https://github.com/search?q=${encodeURIComponent(query)}`, domain: 'github.com', snippet: 'Find open-source projects, code, and repositories.' },
+                { title: `Search Internet Archive for "${query}"`, url: `https://archive.org/search?query=${encodeURIComponent(query)}`, domain: 'archive.org', snippet: 'Explore free books, media, and archived web pages.' }
+            ];
+        }
+    }
+
+    lastSomaOverviewText = overview;
+    if (ovText) ovText.innerText = overview;
+
+    if (linksList) {
+        linksList.innerHTML = results.slice(0, 5).map(r => {
+            const safeUrl = encodeURIComponent(r.url);
+            return `
+                <div class="soma-sr-link-card">
+                    <div class="soma-sr-domain">${r.domain}</div>
+                    <button class="soma-sr-title" onclick="openBookmark(decodeURIComponent('${safeUrl}'))">${r.title}</button>
+                    <p class="soma-sr-snippet">${r.snippet}</p>
+                    <div class="soma-sr-actions">
+                        <button class="soma-sr-open-btn" onclick="openBookmark(decodeURIComponent('${safeUrl}'))">Open in Soma</button>
+                        <button class="soma-sr-open-btn" onclick="window.open(decodeURIComponent('${safeUrl}'), '_blank')">New Tab ↗</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 }
 
@@ -5157,19 +6354,24 @@ function openBookmark(url) {
 
 function reloadSomaBrowser() {
     const iframeView = document.getElementById('soma-iframe');
+    const searchView = document.getElementById('soma-search-results');
+    const urlBar = document.getElementById('browser-url-bar');
     if (iframeView && !iframeView.classList.contains('hidden')) {
         iframeView.src = iframeView.src;
+    } else if (searchView && !searchView.classList.contains('hidden') && urlBar?.value) {
+        performSomaSearch(urlBar.value);
     }
 }
 
 function openInExternalTab() {
     const urlBar = document.getElementById('browser-url-bar');
-    if (urlBar && urlBar.value && urlBar.value !== 'soma://home') {
-        window.open(urlBar.value, '_blank');
-    }
+    if (!urlBar || !urlBar.value || urlBar.value === 'soma://home') return;
+    const val = urlBar.value.trim();
+    const target = /^https?:\/\//i.test(val)
+        ? val
+        : (val.includes('.') && !val.includes(' ') ? 'https://' + val : `https://duckduckgo.com/?q=${encodeURIComponent(val)}`);
+    window.open(target, '_blank');
 }
-
-
 
 // ── SERVICE WORKER ──
     if ("serviceWorker" in navigator) {
@@ -5407,59 +6609,98 @@ function toggleBreatheSession() {
 }
 
 // ============================================================================
-// ↘️ OPTION A: SMOOTH BOTTOM-RIGHT RESIZE HANDLE ON EVERY APP WINDOW
+// ⤢ FOUR-SIDED + CORNER WINDOW RESIZING (N, S, E, W, NE, NW, SE, SW)
 // ============================================================================
 let somaResizeState = {
     win: null,
+    dir: 'se',
     startX: 0,
     startY: 0,
     startW: 0,
     startH: 0,
-    rectLeft: 0,
-    rectTop: 0
+    startLeft: 0,
+    startTop: 0
 };
 
-function startSomaWindowResize(e, win) {
+function startSomaWindowResize(e, win, dir = 'se') {
     if (!win || win.classList.contains('maximized')) return;
     e.preventDefault();
     e.stopPropagation();
     if (typeof focusAppWindow === 'function') focusAppWindow(win.id);
 
     const rect = win.getBoundingClientRect();
+    // Normalize any drag translate3d into explicit left/top so left/top edge resizing never jumps
+    win.style.left = `${rect.left}px`;
+    win.style.top = `${rect.top}px`;
+    win.style.transform = 'none';
+    win.setAttribute('data-soma-x', '0');
+    win.setAttribute('data-soma-y', '0');
+    win.style.width = `${rect.width}px`;
+    win.style.height = `${rect.height}px`;
+
     somaResizeState = {
         win,
+        dir,
         startX: e.clientX,
         startY: e.clientY,
         startW: rect.width,
         startH: rect.height,
-        rectLeft: rect.left,
-        rectTop: rect.top
+        startLeft: rect.left,
+        startTop: rect.top
     };
 
+    win.classList.add('is-resizing');
     document.body.style.userSelect = 'none';
     document.addEventListener('mousemove', performSomaWindowResize);
     document.addEventListener('mouseup', stopSomaWindowResize);
 }
 
 function performSomaWindowResize(e) {
-    const { win, startX, startY, startW, startH, rectLeft, rectTop } = somaResizeState;
+    const { win, dir, startX, startY, startW, startH, startLeft, startTop } = somaResizeState;
     if (!win) return;
 
     const minW = 260;
     const minH = 200;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
 
-    const nextW = Math.max(startW + (e.clientX - startX), minW);
-    const nextH = Math.max(startH + (e.clientY - startY), minH);
+    let nextW = startW;
+    let nextH = startH;
+    let nextLeft = startLeft;
+    let nextTop = startTop;
+
+    if (dir.includes('e')) {
+        nextW = Math.max(startW + dx, minW);
+    }
+    if (dir.includes('s')) {
+        nextH = Math.max(startH + dy, minH);
+    }
+    if (dir.includes('w')) {
+        const w = Math.max(startW - dx, minW);
+        nextLeft = startLeft + (startW - w);
+        nextW = w;
+    }
+    if (dir.includes('n')) {
+        const h = Math.max(startH - dy, minH);
+        nextTop = startTop + (startH - h);
+        nextH = h;
+    }
 
     win.style.width = `${nextW}px`;
     win.style.height = `${nextH}px`;
+    win.style.left = `${nextLeft}px`;
+    win.style.top = `${nextTop}px`;
 
-    if (win.id === 'app-paint' && typeof initPaint === 'function') {
-        initPaint();
-    }
 }
 
 function stopSomaWindowResize() {
+    const win = somaResizeState.win;
+    if (win) {
+        win.classList.remove('is-resizing');
+        if (win.id === 'app-paint' && typeof initPaint === 'function') {
+            initPaint();
+        }
+    }
     somaResizeState.win = null;
     document.body.style.userSelect = '';
     document.removeEventListener('mousemove', performSomaWindowResize);
@@ -5467,14 +6708,537 @@ function stopSomaWindowResize() {
 }
 
 function attachSomaResizeHandles() {
+    const dirs = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
     document.querySelectorAll('.window').forEach(win => {
-        if (win.querySelector('.soma-resize-handle')) return;
-        const handle = document.createElement('div');
-        handle.className = 'soma-resize-handle';
-        handle.title = 'Resize Window';
-        handle.addEventListener('mousedown', (e) => startSomaWindowResize(e, win));
-        win.appendChild(handle);
+        dirs.forEach(dir => {
+            if (dir === 'se') {
+                if (win.querySelector('.soma-resize-handle')) return;
+                const handle = document.createElement('div');
+                handle.className = 'soma-resize-handle';
+                handle.title = 'Resize Window';
+                handle.addEventListener('mousedown', (e) => startSomaWindowResize(e, win, 'se'));
+                win.appendChild(handle);
+                return;
+            }
+            const cls = `soma-resize-${dir}`;
+            if (win.querySelector(`.${cls}`)) return;
+            const edge = document.createElement('div');
+            edge.className = `soma-resize-edge ${cls}`;
+            edge.addEventListener('mousedown', (e) => startSomaWindowResize(e, win, dir));
+            win.appendChild(edge);
+        });
     });
 }
 
 document.addEventListener('DOMContentLoaded', attachSomaResizeHandles);
+
+
+function toggleBrowserClearBtn() {
+    const input = document.getElementById('browser-url-bar');
+    const clearBtn = document.getElementById('browser-clear-btn');
+    if (!input || !clearBtn) return;
+    clearBtn.classList.toggle('hidden', input.value.trim().length === 0);
+}
+
+function clearBrowserSearch() {
+    const input = document.getElementById('browser-url-bar');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    const resInput = document.getElementById('soma-results-search-input');
+    if (resInput) resInput.value = '';
+    toggleBrowserClearBtn();
+    goSomaHome();
+}
+
+function syncBrowserProfileAvatar() {
+    const chip = document.getElementById('browser-profile-chip');
+    if (!chip) return;
+    const avatar = localStorage.getItem('soma_avatar') || '👤';
+    const name = localStorage.getItem('soma_username') || 'Soma User';
+    chip.innerText = avatar;
+    chip.title = name;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    syncBrowserProfileAvatar();
+    toggleBrowserClearBtn();
+});
+
+
+// ============================================================================
+// 📋 SOMA TASKS (PERSISTENT TO-DO LIST)
+// ============================================================================
+const SOMA_TASKS_KEY = 'soma_tasks_simple_v1';
+let somaSimpleTasks = [];
+
+function loadSomaSimpleTasks() {
+    try {
+        const raw = localStorage.getItem(SOMA_TASKS_KEY);
+        somaSimpleTasks = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(somaSimpleTasks)) somaSimpleTasks = [];
+    } catch (e) {
+        somaSimpleTasks = [];
+    }
+    renderSomaSimpleTasks();
+}
+
+function saveSomaSimpleTasks() {
+    localStorage.setItem(SOMA_TASKS_KEY, JSON.stringify(somaSimpleTasks));
+}
+
+function renderSomaSimpleTasks() {
+    const listEl = document.getElementById('kanban-task-list');
+    const pillEl = document.getElementById('tasks-count-pill');
+    if (!listEl) return;
+
+    const pendingCount = somaSimpleTasks.filter(t => !t.done).length;
+    if (pillEl) pillEl.innerText = String(pendingCount);
+
+    if (somaSimpleTasks.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:0.8rem;padding:24px 10px;">No tasks yet. Add one above!</div>`;
+        return;
+    }
+
+    listEl.innerHTML = somaSimpleTasks.map((t, idx) => `
+        <div class="soma-task-row ${t.done ? 'done' : ''}">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleSomaTaskDone(${idx})">
+            <span class="soma-task-text">${t.text}</span>
+            <button class="soma-task-del" title="Delete Task" onclick="deleteSomaSimpleTask(${idx})">✕</button>
+        </div>
+    `).join('');
+}
+
+function addSomaTask() {
+    const input = document.getElementById('kanban-task-input');
+    if (!input || !input.value.trim()) return;
+    somaSimpleTasks.unshift({ text: input.value.trim(), done: false });
+    input.value = '';
+    saveSomaSimpleTasks();
+    renderSomaSimpleTasks();
+    if (typeof playSound === 'function') playSound('click');
+}
+
+function toggleSomaTaskDone(idx) {
+    if (!somaSimpleTasks[idx]) return;
+    somaSimpleTasks[idx].done = !somaSimpleTasks[idx].done;
+    saveSomaSimpleTasks();
+    renderSomaSimpleTasks();
+}
+
+function deleteSomaSimpleTask(idx) {
+    somaSimpleTasks.splice(idx, 1);
+    saveSomaSimpleTasks();
+    renderSomaSimpleTasks();
+}
+
+document.addEventListener('DOMContentLoaded', loadSomaSimpleTasks);
+
+// Auto-collapse Soma AI History sidebar when window is narrow (e.g., 2-pane split screen)
+function initSomaAiSidebarObserver() {
+    const aiWin = document.getElementById('app-soma-ai');
+    const sidebar = document.getElementById('soma-ai-history-sidebar');
+    const histBtn = document.getElementById('soma-ai-history-btn');
+    if (!aiWin || !sidebar || typeof ResizeObserver === 'undefined') return;
+
+    const ro = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect?.width || aiWin.clientWidth;
+        const isCompact = w > 0 && w <= 620;
+        const wasCompact = aiWin.classList.contains('compact-sidebar');
+        aiWin.classList.toggle('compact-sidebar', isCompact);
+        if (isCompact && !wasCompact) {
+            sidebar.classList.add('hidden');
+            if (histBtn) histBtn.classList.remove('active');
+        }
+    });
+    ro.observe(aiWin);
+
+    // Click/touch outside the drawer in compact mode closes the sidebar
+    aiWin.addEventListener('pointerdown', (e) => {
+        if (!aiWin.classList.contains('compact-sidebar')) return;
+        if (sidebar.classList.contains('hidden')) return;
+        if (sidebar.contains(e.target)) return;
+        if (histBtn && histBtn.contains(e.target)) return;
+        sidebar.classList.add('hidden');
+        if (histBtn) histBtn.classList.remove('active');
+    });
+}
+
+function closeSomaAiSidebarIfCompact() {
+    const aiWin = document.getElementById('app-soma-ai');
+    const sidebar = document.getElementById('soma-ai-history-sidebar');
+    const histBtn = document.getElementById('soma-ai-history-btn');
+    if (aiWin && aiWin.classList.contains('compact-sidebar') && sidebar) {
+        sidebar.classList.add('hidden');
+        if (histBtn) histBtn.classList.remove('active');
+    }
+}
+document.addEventListener('DOMContentLoaded', initSomaAiSidebarObserver);
+
+// ============================================================================
+// ⚙️ SETTINGS 4-TAB HELPERS (HOME, SYSTEM, PERSONALIZATION, ABOUT)
+// ============================================================================
+function openSettingsQuickTab(tabName) {
+    const btn = document.querySelector(`.settings-nav-btn[data-tab="${tabName}"]`);
+    if (typeof switchSettingsTab === 'function') {
+        switchSettingsTab(tabName, btn);
+    }
+    if (tabName === 'system') refreshSettingsSystemInfo();
+    if (tabName === 'home') refreshSettingsHomeInfo();
+}
+
+function refreshSettingsHomeInfo() {
+    const av = document.getElementById('set-home-avatar');
+    const nm = document.getElementById('set-home-name');
+    const th = document.getElementById('set-home-theme-label');
+    if (av) av.textContent = localStorage.getItem('soma_avatar') || '👤';
+    if (nm) nm.textContent = localStorage.getItem('soma_username') || 'Soma User';
+    if (th) {
+        const isDark = document.body.classList.contains('dark-theme') || document.documentElement.getAttribute('data-theme') === 'dark';
+        th.textContent = isDark ? 'Dark Theme' : 'Light Theme';
+    }
+}
+
+function refreshSettingsSystemInfo() {
+    const net = document.getElementById('set-sys-net');
+    const bat = document.getElementById('set-sys-bat');
+    const res = document.getElementById('set-sys-res');
+    const st = document.getElementById('set-sys-storage');
+
+    if (net) net.textContent = navigator.onLine ? 'Online' : 'Offline';
+    if (res) res.textContent = `${window.innerWidth} × ${window.innerHeight}`;
+    if (st) {
+        let bytes = 0;
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i) || '';
+            bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+        }
+        st.textContent = bytes > 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`;
+    }
+    if (bat) {
+        if (navigator.getBattery) {
+            navigator.getBattery().then(b => {
+                bat.textContent = `${Math.round(b.level * 100)}%${b.charging ? ' ⚡' : ''}`;
+            }).catch(() => { bat.textContent = 'Ready'; });
+        } else {
+            bat.textContent = 'Plugged / N/A';
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    refreshSettingsHomeInfo();
+    refreshSettingsSystemInfo();
+});
+
+// ============================================================================
+// ◧◨ 2-PANE SPLIT SCREEN (DRAG-TO-EDGE + ALT + LEFT/RIGHT)
+// ============================================================================
+let _somaPendingSnapSide = null;
+
+function getOrCreateSomaSnapPreview() {
+    let el = document.getElementById('soma-snap-preview');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'soma-snap-preview';
+        el.className = 'soma-snap-preview hidden';
+        document.body.appendChild(el);
+    }
+    return el;
+}
+
+function updateSomaSnapPreview(clientX) {
+    const preview = getOrCreateSomaSnapPreview();
+    if (clientX <= 24) {
+        _somaPendingSnapSide = 'left';
+        preview.classList.remove('hidden', 'right');
+        preview.classList.add('left');
+    } else if (clientX >= window.innerWidth - 24) {
+        _somaPendingSnapSide = 'right';
+        preview.classList.remove('hidden', 'left');
+        preview.classList.add('right');
+    } else {
+        hideSomaSnapPreview();
+    }
+}
+
+function hideSomaSnapPreview() {
+    _somaPendingSnapSide = null;
+    const el = document.getElementById('soma-snap-preview');
+    if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('left', 'right');
+    }
+}
+
+function applySomaWindowSnap(win, side) {
+    if (!win || (side !== 'left' && side !== 'right')) return;
+    if (!win.classList.contains('snap-left') && !win.classList.contains('snap-right') && !win.classList.contains('maximized')) {
+        const rect = win.getBoundingClientRect();
+        win.setAttribute('data-pre-snap-w', `${rect.width}px`);
+        win.setAttribute('data-pre-snap-h', `${rect.height}px`);
+    }
+    win.classList.remove('maximized', 'snap-left', 'snap-right');
+    win.style.transform = 'none';
+    win.setAttribute('data-soma-x', '0');
+    win.setAttribute('data-soma-y', '0');
+    win.classList.add(side === 'left' ? 'snap-left' : 'snap-right');
+    if (typeof focusAppWindow === 'function') focusAppWindow(win.id);
+    if (win.id === 'app-paint' && typeof initPaint === 'function') {
+        setTimeout(initPaint, 60);
+    }
+}
+
+function getTopVisibleSomaWindow() {
+    let topWin = null;
+    let maxZ = -1;
+    document.querySelectorAll('.window').forEach(w => {
+        if (w.classList.contains('hidden') || w.classList.contains('minimized')) return;
+        const z = parseInt(window.getComputedStyle(w).zIndex, 10) || 0;
+        if (z >= maxZ) { maxZ = z; topWin = w; }
+    });
+    return topWin;
+}
+
+document.addEventListener('keydown', (e) => {
+    if (!e.altKey) return;
+    if (e.key === 'ArrowLeft') {
+        const top = getTopVisibleSomaWindow();
+        if (top) { e.preventDefault(); applySomaWindowSnap(top, 'left'); }
+    } else if (e.key === 'ArrowRight') {
+        const top = getTopVisibleSomaWindow();
+        if (top) { e.preventDefault(); applySomaWindowSnap(top, 'right'); }
+    }
+});
+
+// ============================================================================
+// 🚀 MODERN START MENU & 🎛️ CONTROL CENTER HELPERS
+// ============================================================================
+function filterStartMenuApps(query) {
+    const q = (query || '').trim().toLowerCase();
+    const tiles = document.querySelectorAll('#start-menu-apps-grid .soma-sm-tile');
+    let visibleCount = 0;
+    tiles.forEach(tile => {
+        const hay = `${tile.getAttribute('data-name') || ''} ${tile.textContent || ''}`.toLowerCase();
+        const show = !q || hay.includes(q);
+        tile.style.display = show ? 'flex' : 'none';
+        if (show) visibleCount++;
+    });
+    const emptyEl = document.getElementById('start-menu-no-match');
+    if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
+}
+
+function syncStartMenuUser() {
+    const name = localStorage.getItem('soma_username') || localStorage.getItem('soma-user-name') || 'Soma User';
+    const avatar = localStorage.getItem('soma_avatar') || '👨‍💻';
+    const nameEl = document.getElementById('start-user-name');
+    const avEl = document.getElementById('start-user-avatar');
+    if (nameEl) nameEl.textContent = name;
+    if (avEl) avEl.textContent = avatar;
+}
+
+function toggleControlCenter(forceState = null) {
+    const cc = document.getElementById('soma-control-center');
+    if (!cc) return;
+    const willOpen = forceState !== null ? forceState : cc.classList.contains('hidden');
+    cc.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+        const sm = document.getElementById('start-menu');
+        if (sm) sm.classList.add('hidden');
+        refreshControlCenterStatus();
+        if (typeof playSound === 'function') playSound('click');
+    }
+}
+
+function refreshControlCenterStatus() {
+    const wifiLabel = document.getElementById('cc-wifi-label');
+    const wifiTile = document.getElementById('cc-wifi-tile');
+    const online = navigator.onLine;
+    if (wifiLabel) wifiLabel.textContent = online ? 'Online' : 'Offline';
+    if (wifiTile) wifiTile.classList.toggle('active', online);
+
+    const nightLabel = document.getElementById('cc-night-label');
+    const nightTile = document.getElementById('cc-night-tile');
+    const isDark = document.body.classList.contains('dark-theme') || document.body.classList.contains('dark-mode') || localStorage.getItem('soma-theme') === 'dark';
+    if (nightLabel) nightLabel.textContent = isDark ? 'On' : 'Off';
+    if (nightTile) nightTile.classList.toggle('active', isDark);
+
+    const batBadge = document.getElementById('cc-battery-badge');
+    if (batBadge) {
+        if (navigator.getBattery) {
+            navigator.getBattery().then(b => {
+                batBadge.innerHTML = `<i class="fas ${b.charging ? 'fa-bolt' : 'fa-battery-three-quarters'}"></i> ${Math.round(b.level * 100)}%`;
+            }).catch(() => { batBadge.innerHTML = '<i class="fas fa-battery-three-quarters"></i> Ready'; });
+        } else {
+            batBadge.innerHTML = '<i class="fas fa-plug"></i> AC';
+        }
+    }
+}
+
+function setSomaBrightness(val) {
+    const pct = Math.max(35, Math.min(100, parseInt(val, 10) || 100));
+    const overlay = document.getElementById('soma-brightness-overlay');
+    const label = document.getElementById('cc-brightness-val');
+    if (overlay) {
+        overlay.style.opacity = String(((100 - pct) / 100) * 0.75);
+    }
+    if (label) label.textContent = `${pct}%`;
+    localStorage.setItem('soma-brightness', String(pct));
+}
+
+document.addEventListener('pointerdown', (e) => {
+    const cc = document.getElementById('soma-control-center');
+    const trig = document.getElementById('taskbar-cc-trigger');
+    if (cc && !cc.classList.contains('hidden')) {
+        if (!cc.contains(e.target) && (!trig || !trig.contains(e.target))) {
+            cc.classList.add('hidden');
+        }
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    syncStartMenuUser();
+    const savedBri = localStorage.getItem('soma-brightness') || '100';
+    const slider = document.getElementById('cc-brightness-slider');
+    if (slider) slider.value = savedBri;
+    setSomaBrightness(savedBri);
+});
+// ============================================================================
+// 🌤️ SOMA WEATHER (FREE OPEN-METEO API, ZERO KEY REQUIRED)
+// ============================================================================
+const SOMA_WEATHER_KEY = 'soma_weather_city_v1';
+
+function somaWmoInfo(code) {
+    if (code === 0) return { icon: '☀️', label: 'Clear Sky' };
+    if (code <= 3) return { icon: '⛅', label: 'Partly Cloudy' };
+    if (code <= 48) return { icon: '🌫️', label: 'Foggy' };
+    if (code <= 67) return { icon: '🌧️', label: 'Rain' };
+    if (code <= 77) return { icon: '❄️', label: 'Snow' };
+    if (code <= 82) return { icon: '🌦️', label: 'Showers' };
+    return { icon: '⛈️', label: 'Thunderstorm' };
+}
+
+async function searchSomaWeatherCity() {
+    const input = document.getElementById('weather-city-input');
+    const q = (input?.value || '').trim();
+    if (!q) return;
+    localStorage.setItem(SOMA_WEATHER_KEY, q);
+    await loadSomaWeather(q);
+}
+
+async function loadSomaWeather(cityOverride = null) {
+    const cityName = (cityOverride || localStorage.getItem(SOMA_WEATHER_KEY) || 'Nellore').trim();
+    const cityEl = document.getElementById('weather-city');
+    const descEl = document.getElementById('weather-desc');
+    const tempEl = document.getElementById('weather-temp');
+    const iconEl = document.getElementById('weather-icon');
+    const hlEl = document.getElementById('weather-hl');
+    const humEl = document.getElementById('weather-humidity');
+    const windEl = document.getElementById('weather-wind');
+    const fcEl = document.getElementById('weather-forecast-row');
+
+    if (cityEl) cityEl.textContent = cityName;
+    if (descEl) descEl.textContent = 'Loading...';
+
+    try {
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=en&format=json`);
+        const geo = await geoRes.json();
+        const place = geo?.results?.[0];
+        if (!place) {
+            if (descEl) descEl.textContent = 'City not found';
+            return;
+        }
+
+        const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
+        const wRes = await fetch(wUrl);
+        const w = await wRes.json();
+        const cur = w.current || {};
+        const daily = w.daily || {};
+        const info = somaWmoInfo(cur.weather_code ?? 0);
+
+        if (iconEl) iconEl.textContent = info.icon;
+        if (tempEl) tempEl.textContent = `${Math.round(cur.temperature_2m ?? 0)}°C`;
+        if (cityEl) cityEl.textContent = `${place.name}${place.country_code ? ', ' + place.country_code : ''}`;
+        if (descEl) descEl.textContent = info.label;
+        if (humEl) humEl.textContent = `${cur.relative_humidity_2m ?? '--'}%`;
+        if (windEl) windEl.textContent = `${Math.round(cur.wind_speed_10m ?? 0)} km/h`;
+        if (hlEl && daily.temperature_2m_max?.length) {
+            hlEl.textContent = `${Math.round(daily.temperature_2m_max[0])}° / ${Math.round(daily.temperature_2m_min[0])}°`;
+        }
+
+        if (fcEl && Array.isArray(daily.time)) {
+            fcEl.innerHTML = daily.time.slice(0, 5).map((dateStr, i) => {
+                const d = new Date(dateStr + 'T00:00:00');
+                const day = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+                const wi = somaWmoInfo(daily.weather_code?.[i] ?? 0);
+                return `
+                    <div class="soma-w-day">
+                        <small>${day}</small>
+                        <span>${wi.icon}</span>
+                        <b>${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°</b>
+                        <small class="low">${Math.round(daily.temperature_2m_min?.[i] ?? 0)}°</small>
+                    </div>
+                `;
+            }).join('');
+        }
+    } catch (err) {
+        if (descEl) descEl.textContent = 'Offline — check connection';
+    }
+}
+
+// ============================================================================
+// 💽 REAL INDEXEDDB STORAGE / C: DRIVE PROGRESS CALCULATOR
+// ============================================================================
+function formatSomaBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 KB';
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function computeSomaStorageUsage() {
+    let used = 0;
+    const quota = 50 * 1024 * 1024; // 50 MB Soma OS web IndexedDB quota
+
+    try {
+        // Sum real IndexedDB blob sizes
+        if (typeof idbGetAllMedia === 'function') {
+            const recs = await idbGetAllMedia();
+            recs.forEach(r => {
+                if (r && r.blob && typeof r.blob.size === 'number') used += r.blob.size;
+            });
+        }
+        // Add localStorage text size
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i) || '';
+            used += (k.length + (localStorage.getItem(k) || '').length) * 2;
+        }
+    } catch (e) {}
+
+    const pct = quota > 0 ? Math.min(100, Math.max(used > 0 ? 1 : 0, (used / quota) * 100)) : 0;
+    return { used, quota, pct };
+}
+
+async function updateExplorerStorageUI() {
+    const { used, quota, pct } = await computeSomaStorageUsage();
+    const pctText = `${pct < 1 && pct > 0 ? '<1' : Math.round(pct)}%`;
+    const labelText = `${formatSomaBytes(used)} used of ${formatSomaBytes(quota)}`;
+
+    const escPct = document.getElementById('esc-pct');
+    const escFill = document.getElementById('esc-bar-fill');
+    const escLabel = document.getElementById('esc-label');
+    if (escPct) escPct.textContent = pctText;
+    if (escFill) escFill.style.width = `${Math.max(pct, used > 0 ? 3 : 0)}%`;
+    if (escLabel) escLabel.textContent = labelText;
+
+    // Also update inline C: Drive bar if Computer view is open
+    const cdFill = document.getElementById('c-drive-bar-fill');
+    const cdLabel = document.getElementById('c-drive-bar-label');
+    if (cdFill) cdFill.style.width = `${Math.max(pct, used > 0 ? 3 : 0)}%`;
+    if (cdLabel) cdLabel.textContent = labelText;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(updateExplorerStorageUI, 300);
+});

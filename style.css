@@ -5516,3 +5516,232 @@ body.soma-theme-switching *::after {
     font-size: 0.72rem;
     cursor: pointer;
 }
+
+/* Soft elevation shadows & subtle border in Light Theme ONLY (Dark Theme untouched) */
+body:not(.dark-theme) .window {
+    border: 1px solid rgba(74, 53, 56, 0.14) !important;
+    box-shadow: 0 18px 45px rgba(74, 53, 56, 0.16), 0 4px 12px rgba(74, 53, 56, 0.08) !important;
+}
+body:not(.dark-theme) .window-header {
+    border-bottom: 1px solid rgba(74, 53, 56, 0.09);
+}
+body:not(.dark-theme) .start-menu,
+body:not(.dark-theme) .soma-cc {
+    border: 1px solid rgba(74, 53, 56, 0.14) !important;
+    box-shadow: 0 18px 44px rgba(74, 53, 56, 0.18), 0 4px 12px rgba(74, 53, 56, 0.08) !important;
+}
+body:not(.dark-theme) .file-card,
+body:not(.dark-theme) .soma-set-row,
+body:not(.dark-theme) .soma-set-subcard,
+body:not(.dark-theme) .soma-task-row,
+body:not(.dark-theme) .soma-w-stat,
+body:not(.dark-theme) .soma-w-day,
+body:not(.dark-theme) .soma-weather-hero {
+    border: 1px solid rgba(74, 53, 56, 0.09);
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.06);
+}
+
+/* Complete Light Theme Floating Depth Upgrade (ALL Apps — Dark Theme 100% untouched) */
+body:not(.dark-theme) .window {
+    background: rgba(255, 250, 252, 0.9) !important;
+    border: 1px solid rgba(74, 53, 56, 0.16) !important;
+    box-shadow: 0 22px 52px rgba(74, 53, 56, 0.18), 0 6px 16px rgba(74, 53, 56, 0.09) !important;
+}
+body:not(.dark-theme) .window-header {
+    background: rgba(255, 255, 255, 0.72) !important;
+    border-bottom: 1px solid rgba(74, 53, 56, 0.1) !important;
+}
+
+/* Soma Browser */
+body:not(.dark-theme) .soma-browser-topbar {
+    background: rgba(255, 255, 255, 0.85) !important;
+    border-bottom: 1px solid rgba(74, 53, 56, 0.1) !important;
+}
+body:not(.dark-theme) .soma-url-wrap input,
+body:not(.dark-theme) .soma-home-search-wrap input,
+body:not(.dark-theme) .soma-sr-search-row input,
+body:not(.dark-theme) .soma-browser-avatar {
+    border: 1px solid rgba(74, 53, 56, 0.15) !important;
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.07) !important;
+}
+body:not(.dark-theme) .soma-ai-overview-card,
+body:not(.dark-theme) .soma-sr-link-card {
+    background: #ffffff !important;
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 4px 14px rgba(74, 53, 56, 0.08) !important;
+}
+body:not(.dark-theme) .soma-ov-listen,
+body:not(.dark-theme) .soma-sr-open-btn,
+body:not(.dark-theme) .browser-btn {
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 2px 5px rgba(74, 53, 56, 0.06);
+}
+
+/* Soma AI */
+body:not(.dark-theme) .soma-ai-sidebar {
+    background: rgba(255, 244, 248, 0.85) !important;
+    border-right: 1px solid rgba(74, 53, 56, 0.12) !important;
+}
+body:not(.dark-theme) .soma-chat-msg.ai .soma-chat-bubble,
+body:not(.dark-theme) .soma-history-item,
+body:not(.dark-theme) .soma-toolbar-btn,
+body:not(.dark-theme) .soma-ai-chip {
+    background: #ffffff !important;
+    border: 1px solid rgba(74, 53, 56, 0.11) !important;
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.07) !important;
+}
+body:not(.dark-theme) .soma-ai-input-row input {
+    border: 1px solid rgba(74, 53, 56, 0.15) !important;
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.06) !important;
+}
+body:not(.dark-theme) .soma-media-card,
+body:not(.dark-theme) .soma-file-card {
+    border: 1px solid rgba(74, 53, 56, 0.14) !important;
+    box-shadow: 0 4px 12px rgba(74, 53, 56, 0.08) !important;
+}
+
+/* Notepad */
+body:not(.dark-theme) .notepad-tabs-bar {
+    background: rgba(255, 244, 248, 0.9) !important;
+    border-bottom: 1px solid rgba(74, 53, 56, 0.11) !important;
+}
+body:not(.dark-theme) .notepad-tab {
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+}
+body:not(.dark-theme) .notepad-tab.active-note {
+    background: #ffffff !important;
+    box-shadow: 0 -2px 8px rgba(74, 53, 56, 0.06) !important;
+}
+body:not(.dark-theme) .notepad-title-input,
+body:not(.dark-theme) .human-notepad {
+    background: #ffffff !important;
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.06) !important;
+}
+
+/* Photos, Videos, Music, Calendar, Clock, Word, Focus, Breathe, Store, Tasks, Calculator, Snake */
+body:not(.dark-theme) .soma-photo-tile,
+body:not(.dark-theme) .soma-video-card,
+body:not(.dark-theme) .soma-photos-empty-card,
+body:not(.dark-theme) .soma-video-empty-card,
+body:not(.dark-theme) .audio-track-card,
+body:not(.dark-theme) .soma-music-track-row,
+body:not(.dark-theme) .soma-local-clock-card,
+body:not(.dark-theme) .soma-zone-card,
+body:not(.dark-theme) .soma-sw-card,
+body:not(.dark-theme) .soma-cal-events-panel,
+body:not(.dark-theme) .soma-cal-event-item,
+body:not(.dark-theme) .soma-word-page,
+body:not(.dark-theme) .soma-store-card,
+body:not(.dark-theme) .calc-btn,
+body:not(.dark-theme) .soma-snake-pill,
+body:not(.dark-theme) .soma-snake-speed,
+body:not(.dark-theme) .soma-snake-mini-btn,
+body:not(.dark-theme) .soma-snake-dir,
+body:not(.dark-theme) .explorer-storage-card,
+body:not(.dark-theme) .soma-cc-tile,
+body:not(.dark-theme) .soma-cc-slider-card,
+body:not(.dark-theme) .soma-sm-search-wrap {
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 3px 10px rgba(74, 53, 56, 0.07) !important;
+}
+body:not(.dark-theme) .soma-pomo-modes,
+body:not(.dark-theme) .soma-breathe-patterns,
+body:not(.dark-theme) .soma-clock-tabs {
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.06) !important;
+}
+body:not(.dark-theme) .context-menu {
+    border: 1px solid rgba(74, 53, 56, 0.14) !important;
+    box-shadow: 0 14px 36px rgba(74, 53, 56, 0.18) !important;
+}
+body:not(.dark-theme) .taskbar {
+    border-top: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 -4px 18px rgba(74, 53, 56, 0.1) !important;
+}
+
+/* World Clock: 4 columns when maximized (fills screen cleanly, zero bloat) */
+#app-clock.maximized .soma-world-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+}
+#app-clock.maximized .soma-zone-card {
+    padding: 18px 16px;
+}
+
+/* Weather: Simple chips + 2-column layout when maximized */
+.soma-weather-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.soma-w-chip {
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--card-bg, rgba(255,255,255,0.08));
+    color: var(--text-color);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.soma-w-chip:hover {
+    background: var(--card-hover, rgba(255,255,255,0.16));
+}
+.soma-weather-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.soma-weather-col-left, .soma-weather-col-right {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.soma-weather-hourly {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+.soma-w-hour {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    background: var(--card-bg, rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-color);
+}
+.soma-w-hour small { font-size: 0.66rem; color: var(--text-muted); }
+.soma-w-hour span { font-size: 1.05rem; }
+.soma-w-hour b { font-size: 0.78rem; }
+
+#app-weather.maximized .soma-weather-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 20px;
+    align-items: start;
+}
+#app-weather.maximized .soma-weather-stats {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+#app-weather.maximized .soma-weather-hero {
+    padding: 26px 24px;
+}
+#app-weather.maximized .soma-weather-ico { font-size: 4rem; }
+#app-weather.maximized .soma-weather-temp { font-size: 3rem; }
+
+body:not(.dark-theme) .soma-w-chip,
+body:not(.dark-theme) .soma-w-hour {
+    border: 1px solid rgba(74, 53, 56, 0.12) !important;
+    box-shadow: 0 2px 8px rgba(74, 53, 56, 0.06) !important;
+}
+
+/* Hide visible bottom-right diagonal resize stripe (4-sided + corner resize stays active & invisible) */
+.soma-resize-handle {
+    background: none !important;
+    opacity: 1 !important;
+}

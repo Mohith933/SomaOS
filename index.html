@@ -429,7 +429,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-calculator')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-calculator')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-calculator')">✕</button>
             </div>
         </div>
@@ -467,7 +466,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-clock')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-clock')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-clock')">✕</button>
             </div>
         </div>
@@ -510,6 +508,26 @@
                         <div class="zone-head"><span>🇨🇳 Beijing</span><span id="dn-china">🌙</span></div>
                         <div id="clock-china" class="zone-time">00:00</div>
                         <div class="zone-foot"><span id="date-china">--</span><span id="off-china" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇦🇪 Dubai</span><span id="dn-dubai">☀️</span></div>
+                        <div id="clock-dubai" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-dubai">--</span><span id="off-dubai" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇸🇬 Singapore</span><span id="dn-sg">☀️</span></div>
+                        <div id="clock-sg" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-sg">--</span><span id="off-sg" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇦🇺 Sydney</span><span id="dn-sydney">🌙</span></div>
+                        <div id="clock-sydney" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-sydney">--</span><span id="off-sydney" class="zone-offset">--</span></div>
+                    </div>
+                    <div class="soma-zone-card">
+                        <div class="zone-head"><span>🇫🇷 Paris</span><span id="dn-paris">☀️</span></div>
+                        <div id="clock-paris" class="zone-time">00:00</div>
+                        <div class="zone-foot"><span id="date-paris">--</span><span id="off-paris" class="zone-offset">--</span></div>
                     </div>
                 </div>
             </div>
@@ -580,7 +598,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-music')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-music')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-music')">✕</button>
             </div>
         </div>
@@ -711,7 +728,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-game')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-game')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-game')">✕</button>
             </div>
         </div>
@@ -914,7 +930,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-kanban')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-kanban')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-kanban')">✕</button>
             </div>
         </div>
@@ -1184,7 +1199,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-pomodoro')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-pomodoro')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-pomodoro')">✕</button>
             </div>
         </div>
@@ -1227,7 +1241,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-breathe')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-breathe')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-breathe')">✕</button>
             </div>
         </div>
@@ -1380,7 +1393,7 @@
 </div>
 
         <!-- 🌤️ SOMA WEATHER -->
-    <div id="app-weather" class="window hidden" style="top: 13%; left: 28%; width: 420px; height: 500px;">
+    <div id="app-weather" class="window hidden" style="top: 13%; left: 28%; width: 420px; height: 520px;">
         <div class="window-header" onmousedown="dragStart(event, 'app-weather')">
             <div class="header-left">
                 <span class="window-dot" style="background: #38bdf8;"></span>
@@ -1388,7 +1401,6 @@
             </div>
             <div class="window-controls">
                 <button class="control-btn min-btn" onclick="minimizeApp('app-weather')">─</button>
-                <button class="control-btn max-btn" onclick="maximizeApp('app-weather')" title="Maximize">🗖</button>
                 <button class="control-btn close-btn" onclick="closeApp('app-weather')">✕</button>
             </div>
         </div>
@@ -1399,23 +1411,42 @@
                 <button class="soma-weather-search-btn" onclick="searchSomaWeatherCity()" title="Search"><i class="fas fa-search"></i></button>
             </div>
 
-            <div class="soma-weather-hero">
-                <div id="weather-icon" class="soma-weather-ico">🌤️</div>
-                <div class="soma-weather-main">
-                    <div id="weather-temp" class="soma-weather-temp">--°C</div>
-                    <div id="weather-city" class="soma-weather-city">Loading...</div>
-                    <div id="weather-desc" class="soma-weather-desc">Fetching forecast</div>
+            <div class="soma-weather-chips">
+                <button class="soma-w-chip" onclick="loadSomaWeather('Nellore')">Nellore</button>
+                <button class="soma-w-chip" onclick="loadSomaWeather('Hyderabad')">Hyderabad</button>
+                <button class="soma-w-chip" onclick="loadSomaWeather('Chennai')">Chennai</button>
+                <button class="soma-w-chip" onclick="loadSomaWeather('London')">London</button>
+            </div>
+
+            <div class="soma-weather-layout">
+                <div class="soma-weather-col-left">
+                    <div class="soma-weather-hero">
+                        <div id="weather-icon" class="soma-weather-ico">🌤️</div>
+                        <div class="soma-weather-main">
+                            <div id="weather-temp" class="soma-weather-temp">--°C</div>
+                            <div id="weather-city" class="soma-weather-city">Loading...</div>
+                            <div id="weather-desc" class="soma-weather-desc">Fetching forecast</div>
+                        </div>
+                    </div>
+
+                    <div class="soma-weather-stats">
+                        <div class="soma-w-stat"><small>High / Low</small><b id="weather-hl">--° / --°</b></div>
+                        <div class="soma-w-stat"><small>Humidity</small><b id="weather-humidity">--%</b></div>
+                        <div class="soma-w-stat"><small>Wind</small><b id="weather-wind">-- km/h</b></div>
+                        <div class="soma-w-stat"><small>Feels Like</small><b id="weather-feels">--°C</b></div>
+                        <div class="soma-w-stat"><small>Rain Chance</small><b id="weather-rain">--%</b></div>
+                        <div class="soma-w-stat"><small>Sunrise / Set</small><b id="weather-sun">-- / --</b></div>
+                    </div>
+                </div>
+
+                <div class="soma-weather-col-right">
+                    <div class="soma-w-forecast-label">Next 6 Hours</div>
+                    <div id="weather-hourly-row" class="soma-weather-hourly"></div>
+
+                    <div class="soma-w-forecast-label" style="margin-top:6px;">5-Day Forecast</div>
+                    <div id="weather-forecast-row" class="soma-weather-forecast"></div>
                 </div>
             </div>
-
-            <div class="soma-weather-stats">
-                <div class="soma-w-stat"><small>High / Low</small><b id="weather-hl">--° / --°</b></div>
-                <div class="soma-w-stat"><small>Humidity</small><b id="weather-humidity">--%</b></div>
-                <div class="soma-w-stat"><small>Wind</small><b id="weather-wind">-- km/h</b></div>
-            </div>
-
-            <div class="soma-w-forecast-label">5-Day Forecast</div>
-            <div id="weather-forecast-row" class="soma-weather-forecast"></div>
         </div>
     </div>
 

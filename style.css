@@ -5745,3 +5745,10 @@ body:not(.dark-theme) .soma-w-hour {
     background: none !important;
     opacity: 1 !important;
 }
+
+/* Keep Soma AI active History button violet with white text in Light Theme */
+body:not(.dark-theme) .soma-toolbar-btn.active {
+    background: #6c5ce7 !important;
+    color: #ffffff !important;
+    border-color: #6c5ce7 !important;
+}

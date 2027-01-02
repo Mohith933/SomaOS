@@ -240,7 +240,11 @@ function updateSomaWorldClock() {
         { key: 'usa', tz: 'America/New_York' },
         { key: 'uk', tz: 'Europe/London' },
         { key: 'japan', tz: 'Asia/Tokyo' },
-        { key: 'china', tz: 'Asia/Shanghai' }
+        { key: 'china', tz: 'Asia/Shanghai' },
+        { key: 'dubai', tz: 'Asia/Dubai' },
+        { key: 'sg', tz: 'Asia/Singapore' },
+        { key: 'sydney', tz: 'Australia/Sydney' },
+        { key: 'paris', tz: 'Europe/Paris' }
     ];
 
     zones.forEach(z => {
@@ -7150,7 +7154,7 @@ async function loadSomaWeather(cityOverride = null) {
             return;
         }
 
-        const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
+        const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=5`;
         const wRes = await fetch(wUrl);
         const w = await wRes.json();
         const cur = w.current || {};
@@ -7165,6 +7169,34 @@ async function loadSomaWeather(cityOverride = null) {
         if (windEl) windEl.textContent = `${Math.round(cur.wind_speed_10m ?? 0)} km/h`;
         if (hlEl && daily.temperature_2m_max?.length) {
             hlEl.textContent = `${Math.round(daily.temperature_2m_max[0])}° / ${Math.round(daily.temperature_2m_min[0])}°`;
+        }
+        const feelsEl = document.getElementById('weather-feels');
+        const rainEl = document.getElementById('weather-rain');
+        const sunEl = document.getElementById('weather-sun');
+        const hrEl = document.getElementById('weather-hourly-row');
+        if (feelsEl) feelsEl.textContent = `${Math.round(cur.apparent_temperature ?? cur.temperature_2m ?? 0)}°C`;
+        if (rainEl) rainEl.textContent = `${daily.precipitation_probability_max?.[0] ?? 0}%`;
+        if (sunEl && daily.sunrise?.[0] && daily.sunset?.[0]) {
+            const sr = daily.sunrise[0].slice(11, 16);
+            const ss = daily.sunset[0].slice(11, 16);
+            sunEl.textContent = `${sr} / ${ss}`;
+        }
+        if (hrEl && Array.isArray(w.hourly?.time)) {
+            const nowIso = (cur.time || '').slice(0, 13);
+            let startIdx = w.hourly.time.findIndex(t => t.slice(0, 13) >= nowIso);
+            if (startIdx < 0) startIdx = 0;
+            hrEl.innerHTML = w.hourly.time.slice(startIdx, startIdx + 6).map((tStr, i) => {
+                const idx = startIdx + i;
+                const hi = somaWmoInfo(w.hourly.weather_code?.[idx] ?? 0);
+                const lbl = i === 0 ? 'Now' : tStr.slice(11, 16);
+                return `
+                    <div class="soma-w-hour">
+                        <small>${lbl}</small>
+                        <span>${hi.icon}</span>
+                        <b>${Math.round(w.hourly.temperature_2m?.[idx] ?? 0)}°</b>
+                    </div>
+                `;
+            }).join('');
         }
 
         if (fcEl && Array.isArray(daily.time)) {
